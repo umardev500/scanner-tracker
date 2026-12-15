@@ -2,9 +2,15 @@ package com.umar.scannertracker.core.navigation
 
 import cafe.adriel.voyager.core.registry.screenModule
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
+import com.umar.scannertracker.feature.scanner_setup.presentation.ScannerSetupScreen
 
 val screenModule = screenModule {
     register<ScreenFactory.Login> {
         LoginScreen()
     }
+
+    register<ScreenFactory.Setup> {
+        ScannerSetupScreen()
+    }
+
 }
