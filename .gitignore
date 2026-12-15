@@ -1,0 +1,32 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android Studio
+*.iml
+.idea/
+local.properties
+
+# Android APK / AAB release files
+**/app/release/
+**/app/debug/
+*.apk
+*.aab
+
+# Android Native Build
+.externalNativeBuild/
+.cxx/
+
+# Android captures
+captures/
+
+# macOS
+.DS_Store
+
+# Kotlin
+*.class
+
+# Google Services
+# Uncomment if you don't want to commit Firebase configuration
+# google-services.json
