@@ -6,4 +6,5 @@ sealed class ScreenFactory : ScreenProvider {
     data object Login : ScreenFactory()
 
     data object Setup : ScreenFactory()
+
 }

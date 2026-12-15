@@ -70,7 +70,9 @@ data class LoginUiState(
     val usernameError: String? = null,
     val passwordError: String? = null,
     val formError: String? = null,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val shouldNavigateToSetup: Boolean = false,
+    val dialogMessage: String? = null
 )
 
 @Composable
