@@ -66,4 +66,6 @@ dependencies {
     implementation(libs.voyager.tabNavigator)
 
     ksp(libs.hilt.compiler)
+    // Hilt's processor uses Kotlin metadata parsing; align it with the Kotlin compiler version.
+    ksp(libs.kotlin.metadata.jvm)
 }
