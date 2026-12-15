@@ -508,4 +508,68 @@ object HeroIcons {
             "M12.971 1.816A5.23 5.23 0 0 1 14.25 5.25v1.875c0 .207.168.375.375.375H16.5a5.23 5.23 0 0 1 3.434 1.279 9.768 9.768 0 0 0-6.963-6.963Z"
         )
     }
+
+    // Envelope (Email input)
+    val Envelope: ImageVector by lazy {
+        outline(
+            name = "Envelope",
+            "M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"
+        )
+    }
+
+    val EnvelopeSolid: ImageVector by lazy {
+        solid(
+            name = "EnvelopeSolid",
+            "M1.5 8.67v8.58a3 3 0 0 0 3 3h15a3 3 0 0 0 3-3V8.67l-8.928 5.493a3 3 0 0 1-3.144 0L1.5 8.67Z",
+            "M22.5 6.908V6.75a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3v.158l9.714 5.978a1.5 1.5 0 0 0 1.572 0L22.5 6.908Z"
+        )
+    }
+
+    // LockClosed (Password input)
+    val LockClosed: ImageVector by lazy {
+        outline(
+            name = "LockClosed",
+            "M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"
+        )
+    }
+
+    val LockClosedSolid: ImageVector by lazy {
+        solid(
+            name = "LockClosedSolid",
+            "M12 1.5a5.25 5.25 0 0 0-5.25 5.25v3a3 3 0 0 0-3 3v6.75a3 3 0 0 0 3 3h10.5a3 3 0 0 0 3-3v-6.75a3 3 0 0 0-3-3v-3c0-2.9-2.35-5.25-5.25-5.25Zm3.75 8.25v-3a3.75 3.75 0 1 0-7.5 0v3h7.5Z",
+            pathFillType = PathFillType.EvenOdd
+        )
+    }
+
+    // ArrowRight (Submit / Continue)
+    val ArrowRight: ImageVector by lazy {
+        outline(
+            name = "ArrowRight",
+            "M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"
+        )
+    }
+
+    val ArrowRightSolid: ImageVector by lazy {
+        solid(
+            name = "ArrowRightSolid",
+            "M3.75 12a.75.75 0 0 1 .75-.75h13.19l-5.47-5.47a.75.75 0 0 1 1.06-1.06l6.75 6.75a.75.75 0 0 1 0 1.06l-6.75 6.75a.75.75 0 1 1-1.06-1.06l5.47-5.47H4.5a.75.75 0 0 1-.75-.75Z",
+            pathFillType = PathFillType.EvenOdd
+        )
+    }
+
+    // User (Username / Account input)
+    val User: ImageVector by lazy {
+        outline(
+            name = "User",
+            "M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"
+        )
+    }
+
+    val UserSolid: ImageVector by lazy {
+        solid(
+            name = "UserSolid",
+            "M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z",
+            pathFillType = PathFillType.EvenOdd
+        )
+    }
 }
