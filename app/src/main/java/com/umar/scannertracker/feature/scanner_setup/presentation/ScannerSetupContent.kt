@@ -1,5 +1,6 @@
 package com.umar.scannertracker.feature.scanner_setup.presentation
 
+import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -51,21 +52,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.umar.scannertracker.core.device.DeviceInfo
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerSetupPayload
 import com.umar.scannertracker.ui.icon.HeroIcons
 
 @Composable
 fun ScannerSetupContent(
+    deviceInfo: DeviceInfo,
     uiState: ScannerSetupUiState = ScannerSetupUiState(),
     onAssetTagChange: (String) -> Unit = {},
     onNameChange: (String) -> Unit = {},
     onModelChange: (String) -> Unit = {},
     onSerialNumberChange: (String) -> Unit = {},
-    onSaveClick: (ScannerSetupPayload) -> Unit = {},
+    onSaveClick: (ScannerSetupPayload, DeviceInfo) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
     val inputShape = RoundedCornerShape(14.dp)
+
+    // Log.d("DEVINFO", deviceInfo.toString())
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -243,7 +248,7 @@ fun ScannerSetupContent(
                         value = uiState.model,
                         onValueChange = onModelChange,
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !uiState.isSaving,
+                        enabled = false,
                         label = { Text("Model") },
                         placeholder = { Text("Zebra TC22") },
                         singleLine = true,
@@ -298,7 +303,7 @@ fun ScannerSetupContent(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 focusManager.clearFocus()
-                                if (uiState.canSubmit) onSaveClick(uiState.toPayload())
+                                if (uiState.canSubmit) onSaveClick(uiState.toPayload(), deviceInfo)
                             }
                         ),
                         shape = inputShape,
@@ -313,7 +318,7 @@ fun ScannerSetupContent(
                     Button(
                         onClick = {
                             focusManager.clearFocus()
-                            onSaveClick(uiState.toPayload())
+                            onSaveClick(uiState.toPayload(), deviceInfo)
                         },
                         enabled = uiState.canSubmit,
                         modifier = Modifier
