@@ -1,9 +1,10 @@
 package com.umar.scannertracker.feature.dashboard.presentation
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -34,7 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +62,7 @@ fun DashboardContent(
     processingAction: ScannerAction? = null,
     refreshError: String? = null,
     actionError: String? = null,
+    onProfileClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
     onReturnClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -117,6 +124,7 @@ fun DashboardContent(
                         .size(44.dp)
                         .clip(CircleShape)
                         .border(2.dp, MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                    .clickable(role = Role.Button, onClick = onProfileClick)
                 )
             }
 
@@ -343,6 +351,7 @@ fun UnregisteredDeviceContent(
 @Composable
 private fun RegisteredScannerCard(scanner: ScannerModel) {
     val normalizedStatus = scanner.status.lowercase()
+    val cardBorderColor = MaterialTheme.colorScheme.outlineVariant
     val statusBackground = when (normalizedStatus) {
         "available" -> Color(0xFFDCFCE7)
         "checked_out", "in_use" -> Color(0xFFFFEDD5)
@@ -355,10 +364,24 @@ private fun RegisteredScannerCard(scanner: ScannerModel) {
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawWithContent {
+                drawContent()
+                val strokeWidth = 1.dp.toPx()
+                drawRoundRect(
+                    color = cardBorderColor,
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                    style = Stroke(
+                        width = strokeWidth,
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                        )
+                    )
+                )
+            },
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -425,7 +448,22 @@ private fun RegisteredScannerCard(scanner: ScannerModel) {
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+            ) {
+                val y = size.height / 2
+                drawLine(
+                    color = cardBorderColor.copy(alpha = 0.8f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                    )
+                )
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ScannerDetail(

@@ -24,6 +24,7 @@ import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
 import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
+import com.umar.scannertracker.feature.profile.presentation.ProfileScreen
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.feature.scanner_setup.presentation.ScannerSetupScreen
 
@@ -80,6 +81,7 @@ class DashboardScreen(private val username: String = "") : Screen {
                     processingAction = uiState.processingAction,
                     refreshError = uiState.refreshError,
                     actionError = uiState.actionError,
+                    onProfileClick = { navigator.push(ProfileScreen()) },
                     onCheckoutClick = screenModel::requestCheckout,
                     onReturnClick = screenModel::requestReturn
                 )
