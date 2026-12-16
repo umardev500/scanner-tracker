@@ -28,7 +28,6 @@ class ScannerSetupScreen(private val username: String = "") : Screen {
             uiState = uiState,
             onAssetTagChange = screenModel::onAssetTagChange,
             onNameChange = screenModel::onNameChange,
-            onModelChange = screenModel::onModelChange,
             onSerialNumberChange = screenModel::onSerialNumberChange,
             onSaveClick = { payload, _ ->
                 ScannerSetupStore.save(

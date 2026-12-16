@@ -10,6 +10,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collect
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -24,18 +25,12 @@ class LoginScreen : Screen {
         val uiState by screenModel.uiState.collectAsState()
         val navigation = LocalNavigator.currentOrThrow
 
-        LaunchedEffect(uiState.shouldNavigateToSetup) {
-            if (uiState.shouldNavigateToSetup) {
-                screenModel.onSetupNavigationHandled()
-                navigation.push(ScannerSetupScreen(uiState.username))
-            }
-        }
-
-        LaunchedEffect(uiState.shouldNavigateToDashboard) {
-            if (uiState.shouldNavigateToDashboard) {
-                val username = uiState.username
-                screenModel.onDashboardNavigationHandled()
-                navigation.replaceAll(DashboardScreen(username))
+        LaunchedEffect(screenModel, navigation) {
+            screenModel.effects.collect { effect ->
+                when (effect) {
+                    is LoginEffect.OpenSetup -> navigation.push(ScannerSetupScreen(effect.username))
+                    is LoginEffect.OpenDashboard -> navigation.replaceAll(DashboardScreen(effect.username))
+                }
             }
         }
 

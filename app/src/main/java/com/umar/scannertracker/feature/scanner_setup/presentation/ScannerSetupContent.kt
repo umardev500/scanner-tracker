@@ -1,6 +1,5 @@
 package com.umar.scannertracker.feature.scanner_setup.presentation
 
-import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,15 +61,12 @@ fun ScannerSetupContent(
     uiState: ScannerSetupUiState = ScannerSetupUiState(),
     onAssetTagChange: (String) -> Unit = {},
     onNameChange: (String) -> Unit = {},
-    onModelChange: (String) -> Unit = {},
     onSerialNumberChange: (String) -> Unit = {},
     onSaveClick: (ScannerSetupPayload, DeviceInfo) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
     val inputShape = RoundedCornerShape(14.dp)
-
-    // Log.d("DEVINFO", deviceInfo.toString())
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -246,7 +242,7 @@ fun ScannerSetupContent(
 
                     OutlinedTextField(
                         value = uiState.model,
-                        onValueChange = onModelChange,
+                        onValueChange = {},
                         modifier = Modifier.fillMaxWidth(),
                         enabled = false,
                         label = { Text("Model") },

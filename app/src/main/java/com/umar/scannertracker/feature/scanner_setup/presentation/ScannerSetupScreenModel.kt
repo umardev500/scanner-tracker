@@ -21,10 +21,6 @@ class ScannerSetupScreenModel(
         _uiState.update { it.copy(name = value, nameError = null, formError = null) }
     }
 
-    fun onModelChange(value: String) {
-        _uiState.update { it.copy(model = value, modelError = null, formError = null) }
-    }
-
     fun onSerialNumberChange(value: String) {
         _uiState.update { it.copy(serialNumber = value, serialNumberError = null, formError = null) }
     }

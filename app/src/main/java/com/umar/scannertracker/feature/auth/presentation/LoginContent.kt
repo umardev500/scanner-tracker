@@ -64,18 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umar.scannertracker.ui.icon.HeroIcons
 
-data class LoginUiState(
-    val username: String = "",
-    val password: String = "",
-    val usernameError: String? = null,
-    val passwordError: String? = null,
-    val formError: String? = null,
-    val isLoading: Boolean = false,
-    val shouldNavigateToSetup: Boolean = false,
-    val shouldNavigateToDashboard: Boolean = false,
-    val dialogMessage: String? = null
-)
-
 @Composable
 fun LoginContent(
     uiState: LoginUiState = LoginUiState(),
