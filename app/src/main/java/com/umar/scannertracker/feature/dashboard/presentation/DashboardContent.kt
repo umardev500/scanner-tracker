@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -75,15 +76,23 @@ fun DashboardContent(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            DashboardHeaderArt(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(230.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -218,9 +227,61 @@ fun DashboardContent(
                 }
             }
 
-            CraftedByFooter()
+                CraftedByFooter()
 
+            }
         }
+    }
+}
+
+@Composable
+private fun DashboardHeaderArt(modifier: Modifier = Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+
+    Canvas(modifier = modifier) {
+        val glowCenter = Offset(size.width * 0.92f, size.height * 0.18f)
+        val glowRadius = size.width * 0.62f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    primary.copy(alpha = 0.15f),
+                    tertiary.copy(alpha = 0.06f),
+                    Color.Transparent
+                ),
+                center = glowCenter,
+                radius = glowRadius
+            ),
+            radius = glowRadius,
+            center = glowCenter
+        )
+
+        val ringCenter = Offset(size.width * 0.98f, size.height * 0.04f)
+        listOf(58.dp.toPx(), 102.dp.toPx(), 148.dp.toPx()).forEachIndexed { index, radius ->
+            drawCircle(
+                color = primary.copy(alpha = 0.11f - index * 0.025f),
+                radius = radius,
+                center = ringCenter,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+
+        drawCircle(
+            color = tertiary.copy(alpha = 0.09f),
+            radius = 62.dp.toPx(),
+            center = Offset(size.width * 0.02f, size.height * 0.7f),
+            style = Stroke(width = 1.dp.toPx())
+        )
+        drawCircle(
+            color = primary.copy(alpha = 0.28f),
+            radius = 3.dp.toPx(),
+            center = Offset(size.width * 0.72f, size.height * 0.32f)
+        )
+        drawCircle(
+            color = tertiary.copy(alpha = 0.25f),
+            radius = 2.dp.toPx(),
+            center = Offset(size.width * 0.81f, size.height * 0.54f)
+        )
     }
 }
 
