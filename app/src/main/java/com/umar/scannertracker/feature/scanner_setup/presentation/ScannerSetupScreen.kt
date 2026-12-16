@@ -9,9 +9,11 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.umar.scannertracker.core.device.DeviceInfoProvider
-import com.umar.scannertracker.feature.auth.presentation.LoginScreen
+import com.umar.scannertracker.feature.dashboard.presentation.DashboardScreen
+import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
+import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 
-class ScannerSetupScreen : Screen {
+class ScannerSetupScreen(private val username: String = "") : Screen {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
@@ -28,9 +30,19 @@ class ScannerSetupScreen : Screen {
             onNameChange = screenModel::onNameChange,
             onModelChange = screenModel::onModelChange,
             onSerialNumberChange = screenModel::onSerialNumberChange,
-            onSaveClick = { payload, deviceInfo ->
-                // Persist payload & mark setup completed, then navigate to LoginScreen
-                navigator.replaceAll(LoginScreen())
+            onSaveClick = { payload, _ ->
+                ScannerSetupStore.save(
+                    context,
+                    ScannerModel(
+                        id = 4,
+                        assetTag = payload.assetTag,
+                        name = payload.name,
+                        model = payload.model,
+                        serialNumber = payload.serialNumber,
+                        status = "available"
+                    )
+                )
+                navigator.replaceAll(DashboardScreen(username))
             }
         )
     }

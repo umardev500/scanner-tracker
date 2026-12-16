@@ -20,6 +20,7 @@ class LoginScreenModel : ScreenModel {
                 usernameError = null,
                 formError = null,
                 shouldNavigateToSetup = false,
+                shouldNavigateToDashboard = false,
                 dialogMessage = null
             )
         }
@@ -32,6 +33,7 @@ class LoginScreenModel : ScreenModel {
                 passwordError = null,
                 formError = null,
                 shouldNavigateToSetup = false,
+                shouldNavigateToDashboard = false,
                 dialogMessage = null
             )
         }
@@ -47,6 +49,7 @@ class LoginScreenModel : ScreenModel {
                     isLoading = true,
                     formError = null,
                     shouldNavigateToSetup = false,
+                    shouldNavigateToDashboard = false,
                     dialogMessage = null
                 )
             }
@@ -63,7 +66,7 @@ class LoginScreenModel : ScreenModel {
                 "registered" -> _uiState.update {
                     it.copy(
                         isLoading = false,
-                        dialogMessage = "Sign-in successful. This device is registered."
+                        shouldNavigateToDashboard = true
                     )
                 }
 
@@ -101,6 +104,10 @@ class LoginScreenModel : ScreenModel {
 
     fun onSetupNavigationHandled() {
         _uiState.update { it.copy(shouldNavigateToSetup = false) }
+    }
+
+    fun onDashboardNavigationHandled() {
+        _uiState.update { it.copy(shouldNavigateToDashboard = false) }
     }
 
     fun dismissDialog() {

@@ -10,7 +10,7 @@ import cafe.adriel.voyager.transitions.SlideTransition
 @Composable
 fun RootNavigator() {
     Navigator(
-        screen = ScreenRegistry.get(ScreenFactory.Login)
+        screen = ScreenRegistry.get(ScreenFactory.Dashboard)
     ) { navigator ->
         SlideTransition(
             navigator = navigator,

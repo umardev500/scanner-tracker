@@ -72,6 +72,7 @@ data class LoginUiState(
     val formError: String? = null,
     val isLoading: Boolean = false,
     val shouldNavigateToSetup: Boolean = false,
+    val shouldNavigateToDashboard: Boolean = false,
     val dialogMessage: String? = null
 )
 
