@@ -52,6 +52,7 @@ class ProfileScreen : Screen {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         var showLogoutConfirmation by rememberSaveable { mutableStateOf(false) }
+        var showScannerInUseDialog by rememberSaveable { mutableStateOf(false) }
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -132,7 +133,13 @@ class ProfileScreen : Screen {
                         }
 
                         OutlinedButton(
-                            onClick = { showLogoutConfirmation = true },
+                            onClick = {
+                                if (ScannerSetupStore.get(context)?.isInUse == true) {
+                                    showScannerInUseDialog = true
+                                } else {
+                                    showLogoutConfirmation = true
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
@@ -154,6 +161,22 @@ class ProfileScreen : Screen {
                         .padding(bottom = 16.dp)
                 )
             }
+        }
+
+        if (showScannerInUseDialog) {
+            AlertDialog(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                onDismissRequest = { showScannerInUseDialog = false },
+                title = { Text("Return the scanner first") },
+                text = {
+                    Text("This scanner is currently checked out. Return it from the dashboard before logging out.")
+                },
+                confirmButton = {
+                    TextButton(onClick = { showScannerInUseDialog = false }) {
+                        Text("OK")
+                    }
+                }
+            )
         }
 
         if (showLogoutConfirmation) {
