@@ -13,4 +13,11 @@ data class ScannerModel(
     @SerialName("serial_number")
     val serialNumber: String,
     val status: String
-)
+) {
+    val isAvailable: Boolean
+        get() = status.trim().equals("available", ignoreCase = true)
+
+    /** The API may label an active checkout as `in_use` or `checked_out`. */
+    val isInUse: Boolean
+        get() = status.trim().lowercase() in setOf("in_use", "checked_out")
+}

@@ -38,7 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
@@ -51,13 +54,15 @@ fun DashboardContent(
     username: String,
     scannerInfo: ScannerModel,
     processingAction: ScannerAction? = null,
+    refreshError: String? = null,
+    actionError: String? = null,
     onCheckoutClick: () -> Unit = {},
     onReturnClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val name = username.trim().substringBefore('@').ifBlank { "there" }
-    val scannerAvailable = scannerInfo.status.equals("available", ignoreCase = true)
-    val scannerCheckedOut = scannerInfo.status.equals("checked_out", ignoreCase = true)
+    val scannerAvailable = scannerInfo.isAvailable
+    val scannerCheckedOut = scannerInfo.isInUse
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -135,6 +140,22 @@ fun DashboardContent(
 
             RegisteredScannerCard(scannerInfo)
 
+            refreshError?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            actionError?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Quick actions",
@@ -189,13 +210,50 @@ fun DashboardContent(
                 }
             }
 
+            CraftedByFooter()
+
         }
+    }
+}
+
+@Composable
+private fun CraftedByFooter() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = buildAnnotatedString {
+                append("Crafted by ")
+                withStyle(
+                    SpanStyle(
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    append("umar")
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = "Software Engineer | Tech Enthusiast",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            textAlign = TextAlign.Center
+        )
     }
 }
 
 @Composable
 fun UnregisteredDeviceContent(
     username: String,
+    refreshError: String? = null,
     canSetUpDevice: Boolean = false,
     onSetUpDeviceClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -253,6 +311,15 @@ fun UnregisteredDeviceContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+            refreshError?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            }
             Spacer(modifier = Modifier.height(24.dp))
             if (canSetUpDevice) {
                 Button(
@@ -278,12 +345,12 @@ private fun RegisteredScannerCard(scanner: ScannerModel) {
     val normalizedStatus = scanner.status.lowercase()
     val statusBackground = when (normalizedStatus) {
         "available" -> Color(0xFFDCFCE7)
-        "checked_out" -> Color(0xFFFFEDD5)
+        "checked_out", "in_use" -> Color(0xFFFFEDD5)
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val statusForeground = when (normalizedStatus) {
         "available" -> Color(0xFF166534)
-        "checked_out" -> Color(0xFF9A3412)
+        "checked_out", "in_use" -> Color(0xFF9A3412)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 

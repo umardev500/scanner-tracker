@@ -2,18 +2,26 @@ package com.umar.scannertracker.feature.dashboard.presentation
 
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
+import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class DashboardUiState(
     val scannerInfo: ScannerModel?,
     val pendingAction: ScannerAction? = null,
-    val processingAction: ScannerAction? = null
+    val processingAction: ScannerAction? = null,
+    val isRefreshing: Boolean = false,
+    val refreshError: String? = null,
+    val actionError: String? = null
 )
 
 enum class ScannerAction {
@@ -22,7 +30,12 @@ enum class ScannerAction {
 }
 
 class DashboardScreenModel(
-    scannerInfo: ScannerModel?
+    scannerInfo: ScannerModel?,
+    private val checkoutRepository: ScannerCheckoutRepository,
+    private val loginRepository: LoginRepository,
+    private val accessTokenStore: AccessTokenStore,
+    private val androidId: String?,
+    private val onScannerUpdated: (ScannerModel?) -> Unit
 ) : ScreenModel {
     private val _uiState = MutableStateFlow(DashboardUiState(scannerInfo))
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
@@ -36,10 +49,40 @@ class DashboardScreenModel(
         }
     }
 
+    fun refresh() {
+        if (_uiState.value.isRefreshing || _uiState.value.processingAction != null) return
+
+        screenModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, refreshError = null) }
+            try {
+                val accessToken = withContext(Dispatchers.IO) { accessTokenStore.get() }
+                    ?: throw IllegalStateException("Your session has expired. Please sign in again.")
+                val scanner = loginRepository.findRegisteredScanner(androidId, accessToken)
+                onScannerUpdated(scanner)
+                _uiState.update {
+                    it.copy(
+                        scannerInfo = scanner,
+                        pendingAction = null,
+                        isRefreshing = false
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        refreshError = error.message ?: "Couldn't refresh dashboard. Try again."
+                    )
+                }
+            }
+        }
+    }
+
     fun requestCheckout() {
         _uiState.update { state ->
-            if (state.scannerInfo?.status?.equals("available", ignoreCase = true) == true) {
-                state.copy(pendingAction = ScannerAction.CheckOut)
+            if (!state.isRefreshing && state.processingAction == null && state.scannerInfo?.isAvailable == true) {
+                state.copy(pendingAction = ScannerAction.CheckOut, actionError = null)
             } else {
                 state
             }
@@ -48,8 +91,8 @@ class DashboardScreenModel(
 
     fun requestReturn() {
         _uiState.update { state ->
-            if (state.scannerInfo?.status?.equals("checked_out", ignoreCase = true) == true) {
-                state.copy(pendingAction = ScannerAction.Return)
+            if (!state.isRefreshing && state.processingAction == null && state.scannerInfo?.isInUse == true) {
+                state.copy(pendingAction = ScannerAction.Return, actionError = null)
             } else {
                 state
             }
@@ -59,20 +102,31 @@ class DashboardScreenModel(
     fun confirmAction() {
         val action = _uiState.value.pendingAction ?: return
         val scannerInfo = _uiState.value.scannerInfo ?: return
-        if (_uiState.value.processingAction != null) return
+        if (_uiState.value.processingAction != null || _uiState.value.isRefreshing) return
 
         _uiState.update {
-            it.copy(pendingAction = null, processingAction = action)
+            it.copy(pendingAction = null, processingAction = action, actionError = null)
         }
 
         screenModelScope.launch {
-            delay(900L)
-            _uiState.update { state ->
+            try {
                 val updatedScanner = when (action) {
-                    ScannerAction.CheckOut -> scannerInfo.copy(status = "checked_out")
-                    ScannerAction.Return -> scannerInfo.copy(status = "available")
+                    ScannerAction.CheckOut -> checkoutRepository.checkOut(scannerInfo, androidId)
+                    ScannerAction.Return -> checkoutRepository.returnScanner(scannerInfo, androidId)
                 }
-                state.copy(scannerInfo = updatedScanner, processingAction = null)
+                onScannerUpdated(updatedScanner)
+                _uiState.update {
+                    it.copy(scannerInfo = updatedScanner, processingAction = null)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        processingAction = null,
+                        actionError = error.message ?: "Scanner action failed. Please try again."
+                    )
+                }
             }
         }
     }

@@ -4,10 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,20 +19,34 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.core.device.DeviceInfoProvider
+import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
+import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.feature.scanner_setup.presentation.ScannerSetupScreen
 
 class DashboardScreen(private val username: String = "") : Screen {
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val authUser = AuthUserStore(context).get()
+        val deviceInfo = remember(context) { DeviceInfoProvider.get(context) }
+        val accessTokenStore = AccessTokenStore(context)
         val screenModel = rememberScreenModel {
             DashboardScreenModel(
-                scannerInfo = ScannerSetupStore.get(context)
+                scannerInfo = ScannerSetupStore.get(context),
+                checkoutRepository = ScannerCheckoutRepository(context),
+                loginRepository = ApiLoginRepository(context),
+                accessTokenStore = accessTokenStore,
+                androidId = deviceInfo.androidId,
+                onScannerUpdated = { scanner ->
+                    if (scanner == null) ScannerSetupStore.clear(context)
+                    else ScannerSetupStore.save(context, scanner)
+                }
             )
         }
         val uiState by screenModel.uiState.collectAsState()
@@ -39,26 +56,34 @@ class DashboardScreen(private val username: String = "") : Screen {
         }
 
         val scannerInfo = uiState.scannerInfo
-        if (scannerInfo == null) {
-            UnregisteredDeviceContent(
-                username = username,
-                canSetUpDevice = authUser?.permissions?.contains(SETUP_SCANNER_PERMISSION) == true,
-                onSetUpDeviceClick = { navigator.push(ScannerSetupScreen(username)) },
-                onLogoutClick = {
-                    AccessTokenStore(context).clear()
-                    AuthUserStore(context).clear()
-                    ScannerSetupStore.clear(context)
-                    navigator.replaceAll(LoginScreen())
-                }
-            )
-        } else {
-            DashboardContent(
-                username = username,
-                scannerInfo = scannerInfo,
-                processingAction = uiState.processingAction,
-                onCheckoutClick = screenModel::requestCheckout,
-                onReturnClick = screenModel::requestReturn
-            )
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = screenModel::refresh
+        ) {
+            if (scannerInfo == null) {
+                UnregisteredDeviceContent(
+                    username = username,
+                    refreshError = uiState.refreshError,
+                    canSetUpDevice = authUser?.permissions?.contains(SETUP_SCANNER_PERMISSION) == true,
+                    onSetUpDeviceClick = { navigator.push(ScannerSetupScreen(username)) },
+                    onLogoutClick = {
+                        accessTokenStore.clear()
+                        AuthUserStore(context).clear()
+                        ScannerSetupStore.clear(context)
+                        navigator.replaceAll(LoginScreen())
+                    }
+                )
+            } else {
+                DashboardContent(
+                    username = username,
+                    scannerInfo = scannerInfo,
+                    processingAction = uiState.processingAction,
+                    refreshError = uiState.refreshError,
+                    actionError = uiState.actionError,
+                    onCheckoutClick = screenModel::requestCheckout,
+                    onReturnClick = screenModel::requestReturn
+                )
+            }
         }
 
         uiState.pendingAction?.let { action ->
