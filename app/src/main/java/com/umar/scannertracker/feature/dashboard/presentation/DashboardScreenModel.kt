@@ -27,6 +27,15 @@ class DashboardScreenModel(
     private val _uiState = MutableStateFlow(DashboardUiState(scannerInfo))
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
+    fun refreshScannerInfo(scannerInfo: ScannerModel?) {
+        _uiState.update { state ->
+            state.copy(
+                scannerInfo = scannerInfo,
+                pendingAction = if (scannerInfo == null) null else state.pendingAction
+            )
+        }
+    }
+
     fun requestCheckout() {
         _uiState.update { state ->
             if (state.scannerInfo?.status?.equals("available", ignoreCase = true) == true) {

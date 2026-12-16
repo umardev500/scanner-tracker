@@ -1,6 +1,7 @@
 package com.umar.scannertracker.feature.dashboard.presentation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +33,10 @@ class DashboardScreen(private val username: String = "") : Screen {
             )
         }
         val uiState by screenModel.uiState.collectAsState()
+
+        LaunchedEffect(screenModel) {
+            screenModel.refreshScannerInfo(ScannerSetupStore.get(context))
+        }
 
         val scannerInfo = uiState.scannerInfo
         if (scannerInfo == null) {
