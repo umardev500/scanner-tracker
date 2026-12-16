@@ -48,6 +48,16 @@ class LoginScreenModel(
                     sessionRead.await()
                 }
                 if (session != null) {
+                    try {
+                        loginRepository.findRegisteredScanner(
+                            androidId = androidId,
+                            accessToken = session.accessToken
+                        ).also(onDeviceRegistrationResolved)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Keep the last known scanner on network/server errors; a 404 returns null above.
+                    }
                     val displayName = userStore.get()?.dashboardName ?: session.username
                     effectChannel.send(LoginEffect.OpenDashboard(displayName))
                 } else {

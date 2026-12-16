@@ -32,6 +32,8 @@ sealed interface LoginResult {
 
 fun interface LoginRepository {
     suspend fun signIn(username: String, password: String, androidId: String?): LoginResult
+
+    suspend fun findRegisteredScanner(androidId: String?, accessToken: String): ScannerModel? = null
 }
 
 class ApiLoginRepository(context: Context) : LoginRepository {
@@ -90,6 +92,19 @@ class ApiLoginRepository(context: Context) : LoginRepository {
         if (scanner == null) LoginResult.DeviceNotRegistered(user)
         else LoginResult.DeviceRegistered(scanner, user)
     }
+
+    override suspend fun findRegisteredScanner(androidId: String?, accessToken: String): ScannerModel? =
+        withContext(Dispatchers.IO) {
+            val deviceId = androidId?.takeIf(String::isNotBlank) ?: return@withContext null
+            findScanner(
+                androidId = deviceId,
+                session = AuthSession(
+                    accessToken = accessToken,
+                    tokenType = "Bearer",
+                    expiresAt = ""
+                )
+            )
+        }
 
     private fun login(username: String, password: String): AuthSession {
         val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/login"
