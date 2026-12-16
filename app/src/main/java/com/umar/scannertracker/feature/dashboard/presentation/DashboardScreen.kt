@@ -12,27 +12,43 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.presentation.LoginScreen
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 
 class DashboardScreen(private val username: String = "") : Screen {
     @Composable
     override fun Content() {
         val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
         val screenModel = rememberScreenModel {
             DashboardScreenModel(
                 scannerInfo = ScannerSetupStore.get(context)
-                    ?: DashboardScreenModel.dummyScannerInfo
             )
         }
         val uiState by screenModel.uiState.collectAsState()
 
-        DashboardContent(
-            username = username,
-            scannerInfo = uiState.scannerInfo,
-            processingAction = uiState.processingAction,
-            onCheckoutClick = screenModel::requestCheckout,
-            onReturnClick = screenModel::requestReturn
-        )
+        val scannerInfo = uiState.scannerInfo
+        if (scannerInfo == null) {
+            UnregisteredDeviceContent(
+                username = username,
+                onLogoutClick = {
+                    AccessTokenStore(context).clear()
+                    ScannerSetupStore.clear(context)
+                    navigator.replaceAll(LoginScreen())
+                }
+            )
+        } else {
+            DashboardContent(
+                username = username,
+                scannerInfo = scannerInfo,
+                processingAction = uiState.processingAction,
+                onCheckoutClick = screenModel::requestCheckout,
+                onReturnClick = screenModel::requestReturn
+            )
+        }
 
         uiState.pendingAction?.let { action ->
             val isCheckout = action == ScannerAction.CheckOut
@@ -45,9 +61,9 @@ class DashboardScreen(private val username: String = "") : Screen {
                 text = {
                     Text(
                         if (isCheckout) {
-                            "Check out ${uiState.scannerInfo.name}?"
+                            "Check out ${scannerInfo?.name.orEmpty()}?"
                         } else {
-                            "Confirm that you have returned ${uiState.scannerInfo.name}."
+                            "Confirm that you have returned ${scannerInfo?.name.orEmpty()}."
                         }
                     )
                 },

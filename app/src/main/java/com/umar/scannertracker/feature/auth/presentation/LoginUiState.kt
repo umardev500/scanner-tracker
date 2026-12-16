@@ -7,5 +7,5 @@ data class LoginUiState(
     val passwordError: String? = null,
     val formError: String? = null,
     val isLoading: Boolean = false,
-    val dialogMessage: String? = null
+    val isRestoringSession: Boolean = true
 )

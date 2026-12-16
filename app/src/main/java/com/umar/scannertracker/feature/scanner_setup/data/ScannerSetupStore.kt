@@ -25,6 +25,14 @@ object ScannerSetupStore {
             .apply()
     }
 
+    fun clear(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .apply()
+    }
+
     fun get(context: Context): ScannerModel? {
         val preferences = context.applicationContext
             .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)

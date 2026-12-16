@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class DashboardUiState(
-    val scannerInfo: ScannerModel,
+    val scannerInfo: ScannerModel?,
     val pendingAction: ScannerAction? = null,
     val processingAction: ScannerAction? = null
 )
@@ -22,14 +22,14 @@ enum class ScannerAction {
 }
 
 class DashboardScreenModel(
-    scannerInfo: ScannerModel
+    scannerInfo: ScannerModel?
 ) : ScreenModel {
     private val _uiState = MutableStateFlow(DashboardUiState(scannerInfo))
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     fun requestCheckout() {
         _uiState.update { state ->
-            if (state.scannerInfo.status.equals("available", ignoreCase = true)) {
+            if (state.scannerInfo?.status?.equals("available", ignoreCase = true) == true) {
                 state.copy(pendingAction = ScannerAction.CheckOut)
             } else {
                 state
@@ -39,7 +39,7 @@ class DashboardScreenModel(
 
     fun requestReturn() {
         _uiState.update { state ->
-            if (state.scannerInfo.status.equals("checked_out", ignoreCase = true)) {
+            if (state.scannerInfo?.status?.equals("checked_out", ignoreCase = true) == true) {
                 state.copy(pendingAction = ScannerAction.Return)
             } else {
                 state
@@ -49,6 +49,7 @@ class DashboardScreenModel(
 
     fun confirmAction() {
         val action = _uiState.value.pendingAction ?: return
+        val scannerInfo = _uiState.value.scannerInfo ?: return
         if (_uiState.value.processingAction != null) return
 
         _uiState.update {
@@ -59,8 +60,8 @@ class DashboardScreenModel(
             delay(900L)
             _uiState.update { state ->
                 val updatedScanner = when (action) {
-                    ScannerAction.CheckOut -> state.scannerInfo.copy(status = "checked_out")
-                    ScannerAction.Return -> state.scannerInfo.copy(status = "available")
+                    ScannerAction.CheckOut -> scannerInfo.copy(status = "checked_out")
+                    ScannerAction.Return -> scannerInfo.copy(status = "available")
                 }
                 state.copy(scannerInfo = updatedScanner, processingAction = null)
             }
@@ -69,16 +70,5 @@ class DashboardScreenModel(
 
     fun dismissAction() {
         _uiState.update { it.copy(pendingAction = null) }
-    }
-
-    companion object {
-        val dummyScannerInfo = ScannerModel(
-            id = 4,
-            assetTag = "SCN-TEST-001",
-            name = "Warehouse Scanner 1",
-            model = "Zebra TC22",
-            serialNumber = "SN-SCN-TEST-001",
-            status = "available"
-        )
     }
 }

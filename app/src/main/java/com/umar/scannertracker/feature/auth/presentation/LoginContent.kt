@@ -65,6 +65,26 @@ import androidx.compose.ui.unit.sp
 import com.umar.scannertracker.ui.icon.HeroIcons
 
 @Composable
+fun SessionCheckingContent(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Checking your session...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 fun LoginContent(
     uiState: LoginUiState = LoginUiState(),
     onUsernameChange: (String) -> Unit = {},

@@ -1,34 +1,186 @@
 package com.umar.scannertracker.feature.auth.data
 
-import kotlinx.coroutines.delay
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import com.umar.scannertracker.BuildConfig
+import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** Outcomes from the simulated sign-in flow. Replace this implementation with the API later. */
+data class AuthSession(
+    val accessToken: String,
+    val tokenType: String,
+    val expiresAt: String
+)
+
 sealed interface LoginResult {
-    data object AccountNotFound : LoginResult
-    data object DeviceRegistered : LoginResult
+    data class DeviceRegistered(val scanner: ScannerModel) : LoginResult
     data object DeviceNotRegistered : LoginResult
-    data object SetupNotAllowed : LoginResult
-    data object SetupAllowed : LoginResult
+    data object InvalidCredentials : LoginResult
+    data object ServiceUnavailable : LoginResult
 }
 
 fun interface LoginRepository {
-    suspend fun signIn(username: String, password: String): LoginResult
+    suspend fun signIn(username: String, password: String, androidId: String?): LoginResult
 }
 
-class FakeLoginRepository : LoginRepository {
-    override suspend fun signIn(username: String, password: String): LoginResult {
-        delay(SIMULATED_RESPONSE_DELAY_MS)
+class ApiLoginRepository(context: Context) : LoginRepository {
+    private val tokenStore = AccessTokenStore(context.applicationContext)
 
-        return when (username.trim().lowercase()) {
-            "notfound" -> LoginResult.AccountNotFound
-            "registered" -> LoginResult.DeviceRegistered
-            "unregistered" -> LoginResult.DeviceNotRegistered
-            "blocked", "unauthorized" -> LoginResult.SetupNotAllowed
-            else -> LoginResult.SetupAllowed
+    override suspend fun signIn(
+        username: String,
+        password: String,
+        androidId: String?
+    ): LoginResult = withContext(Dispatchers.IO) {
+        val session = try {
+            login(username.trim(), password)
+        } catch (error: LoginApiException) {
+            logDebug("Login response: HTTP ${error.statusCode}")
+            return@withContext if (error.statusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                LoginResult.InvalidCredentials
+            } else {
+                LoginResult.ServiceUnavailable
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logDebug("Login request failed: ${error.javaClass.simpleName}")
+            return@withContext LoginResult.ServiceUnavailable
+        }
+
+        runCatching {
+            tokenStore.save(
+                token = session.accessToken,
+                username = username.trim(),
+                expiresAt = session.expiresAt
+            )
+        }
+            .onFailure { logDebug("Access token storage failed: ${it.javaClass.simpleName}") }
+
+        val scanner = try {
+            androidId?.takeIf(String::isNotBlank)?.let { findScanner(it, session) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logDebug("Scanner lookup failed after successful login: ${error.javaClass.simpleName}")
+            null
+        }
+
+        if (scanner == null) LoginResult.DeviceNotRegistered else LoginResult.DeviceRegistered(scanner)
+    }
+
+    private fun login(username: String, password: String): AuthSession {
+        val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/login"
+        logDebug("Request: POST $requestUrl")
+        logDebug("Request body: {username: [REDACTED], password: [REDACTED]}")
+
+        val connection = (URL(requestUrl)
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = CONNECTION_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+
+        return try {
+            val requestBody = JSONObject()
+                .put("username", username)
+                .put("password", password)
+                .toString()
+
+            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                writer.write(requestBody)
+            }
+
+            val statusCode = connection.responseCode
+            val responseStream = if (statusCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+            val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            logDebug("Login response: HTTP $statusCode, ${responseBody.length} characters")
+
+            if (statusCode !in 200..299) {
+                throw LoginApiException(statusCode)
+            }
+
+            val response = JSONObject(responseBody)
+            AuthSession(
+                accessToken = response.getString("access_token"),
+                tokenType = response.optString("token_type", "Bearer"),
+                expiresAt = response.optString("expires_at")
+            ).also { session ->
+                if (session.accessToken.isBlank()) {
+                    throw IOException("Login response did not contain an access token")
+                }
+            }
+        } finally {
+            connection.disconnect()
         }
     }
 
+    private fun findScanner(androidId: String, session: AuthSession): ScannerModel? {
+        val encodedAndroidId = Uri.encode(androidId)
+        val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/scanners/by-android-id/$encodedAndroidId"
+        logDebug("Request: GET ${BuildConfig.API_BASE_URL.trimEnd('/')}/scanners/by-android-id/[REDACTED]")
+        logDebug("Authorization: ${session.tokenType} [REDACTED]")
+
+        val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECTION_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "${session.tokenType} ${session.accessToken}")
+        }
+
+        return try {
+            val statusCode = connection.responseCode
+            val responseStream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            logDebug("Scanner lookup response: HTTP $statusCode, ${responseBody.length} characters")
+
+            if (statusCode == HttpURLConnection.HTTP_NOT_FOUND) return null
+            if (statusCode !in 200..299) throw ScannerLookupException(statusCode)
+
+            val response = JSONObject(responseBody)
+            val scannerJson = response.optJSONObject("scanner")
+                ?: response.optJSONObject("data")?.optJSONObject("scanner")
+                ?: response.optJSONObject("data")
+                ?: response
+
+            ScannerModel(
+                id = scannerJson.getInt("id"),
+                assetTag = scannerJson.getString("asset_tag"),
+                name = scannerJson.getString("name"),
+                model = scannerJson.getString("model"),
+                serialNumber = scannerJson.getString("serial_number"),
+                status = scannerJson.optString("status", "available")
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private class LoginApiException(val statusCode: Int) : IOException()
+    private class ScannerLookupException(val statusCode: Int) : IOException()
+
+    private fun logDebug(message: String) {
+        if (BuildConfig.DEBUG) Log.d(LOG_TAG, message)
+    }
+
     private companion object {
-        const val SIMULATED_RESPONSE_DELAY_MS = 700L
+        const val LOG_TAG = "ScannerTrackerApi"
+        const val CONNECTION_TIMEOUT_MS = 15_000
+        const val READ_TIMEOUT_MS = 15_000
     }
 }

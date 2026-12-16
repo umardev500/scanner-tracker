@@ -2,25 +2,33 @@ package com.umar.scannertracker.feature.auth.presentation
 
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import com.umar.scannertracker.feature.auth.data.FakeLoginRepository
+import com.umar.scannertracker.core.security.AccessTokenStore
 import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.auth.data.LoginResult
+import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface LoginEffect {
-    data class OpenSetup(val username: String) : LoginEffect
     data class OpenDashboard(val username: String) : LoginEffect
 }
 
 class LoginScreenModel(
-    private val loginRepository: LoginRepository = FakeLoginRepository()
+    private val loginRepository: LoginRepository,
+    private val sessionStore: AccessTokenStore,
+    private val androidId: String?,
+    private val onDeviceRegistrationResolved: (ScannerModel?) -> Unit
 ) : ScreenModel {
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
@@ -28,36 +36,67 @@ class LoginScreenModel(
     private val effectChannel = Channel<LoginEffect>(capacity = Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
 
+    init {
+        screenModelScope.launch {
+            try {
+                val session = coroutineScope {
+                    val sessionRead = async(Dispatchers.IO) { sessionStore.getValidSession() }
+                    delay(MIN_SESSION_CHECK_DISPLAY_MS)
+                    sessionRead.await()
+                }
+                if (session != null) {
+                    effectChannel.send(LoginEffect.OpenDashboard(session.username))
+                } else {
+                    finishSessionRestore()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                sessionStore.clear()
+                finishSessionRestore()
+            }
+        }
+    }
+
     fun onUsernameChange(value: String) {
         _uiState.update {
-            it.copy(username = value, usernameError = null, formError = null, dialogMessage = null)
+            it.copy(username = value, usernameError = null, formError = null)
         }
     }
 
     fun onPasswordChange(value: String) {
         _uiState.update {
-            it.copy(password = value, passwordError = null, formError = null, dialogMessage = null)
+            it.copy(password = value, passwordError = null, formError = null)
         }
     }
 
     fun signIn() {
         val credentials = _uiState.value
-        if (credentials.isLoading || credentials.username.isBlank() || credentials.password.isBlank()) return
+        if (credentials.isRestoringSession || credentials.isLoading ||
+            credentials.username.isBlank() || credentials.password.isBlank()
+        ) return
 
         screenModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, formError = null, dialogMessage = null) }
+            _uiState.update { it.copy(isLoading = true, formError = null) }
 
             try {
-                when (loginRepository.signIn(credentials.username, credentials.password)) {
-                    LoginResult.AccountNotFound -> showFormError("We couldn't find an account with that username.")
-                    LoginResult.DeviceRegistered -> effectChannel.send(LoginEffect.OpenDashboard(credentials.username))
-                    LoginResult.DeviceNotRegistered -> showDialog(
-                        "Your account was found, but this device isn't registered. Contact your administrator to register it."
+                when (val result = loginRepository.signIn(
+                    credentials.username,
+                    credentials.password,
+                    androidId
+                )) {
+                    is LoginResult.DeviceRegistered -> {
+                        onDeviceRegistrationResolved(result.scanner)
+                        effectChannel.send(LoginEffect.OpenDashboard(credentials.username))
+                    }
+                    LoginResult.DeviceNotRegistered -> {
+                        onDeviceRegistrationResolved(null)
+                        effectChannel.send(LoginEffect.OpenDashboard(credentials.username))
+                    }
+                    LoginResult.InvalidCredentials -> showFormError("The username or password is incorrect.")
+                    LoginResult.ServiceUnavailable -> showFormError(
+                        "We couldn't sign you in right now. Check your connection and try again."
                     )
-                    LoginResult.SetupNotAllowed -> showDialog(
-                        "Your account doesn't have permission to set up this device. Contact your administrator."
-                    )
-                    LoginResult.SetupAllowed -> effectChannel.send(LoginEffect.OpenSetup(credentials.username))
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -69,15 +108,15 @@ class LoginScreenModel(
         }
     }
 
-    fun dismissDialog() {
-        _uiState.update { it.copy(dialogMessage = null) }
-    }
-
     private fun showFormError(message: String) {
         _uiState.update { it.copy(formError = message) }
     }
 
-    private fun showDialog(message: String) {
-        _uiState.update { it.copy(dialogMessage = message) }
+    private fun finishSessionRestore() {
+        _uiState.update { it.copy(isRestoringSession = false) }
+    }
+
+    private companion object {
+        const val MIN_SESSION_CHECK_DISPLAY_MS = 700L
     }
 }
