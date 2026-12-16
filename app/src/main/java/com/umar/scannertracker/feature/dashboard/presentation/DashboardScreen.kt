@@ -15,14 +15,17 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
+import com.umar.scannertracker.feature.scanner_setup.presentation.ScannerSetupScreen
 
 class DashboardScreen(private val username: String = "") : Screen {
     @Composable
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val authUser = AuthUserStore(context).get()
         val screenModel = rememberScreenModel {
             DashboardScreenModel(
                 scannerInfo = ScannerSetupStore.get(context)
@@ -34,8 +37,11 @@ class DashboardScreen(private val username: String = "") : Screen {
         if (scannerInfo == null) {
             UnregisteredDeviceContent(
                 username = username,
+                canSetUpDevice = authUser?.permissions?.contains(SETUP_SCANNER_PERMISSION) == true,
+                onSetUpDeviceClick = { navigator.push(ScannerSetupScreen(username)) },
                 onLogoutClick = {
                     AccessTokenStore(context).clear()
+                    AuthUserStore(context).clear()
                     ScannerSetupStore.clear(context)
                     navigator.replaceAll(LoginScreen())
                 }
@@ -79,5 +85,9 @@ class DashboardScreen(private val username: String = "") : Screen {
                 }
             )
         }
+    }
+
+    private companion object {
+        const val SETUP_SCANNER_PERMISSION = "scanners.create"
     }
 }

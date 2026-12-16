@@ -196,6 +196,8 @@ fun DashboardContent(
 @Composable
 fun UnregisteredDeviceContent(
     username: String,
+    canSetUpDevice: Boolean = false,
+    onSetUpDeviceClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -252,6 +254,15 @@ fun UnregisteredDeviceContent(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(24.dp))
+            if (canSetUpDevice) {
+                Button(
+                    onClick = onSetUpDeviceClick,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Set up this device")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             OutlinedButton(
                 onClick = onLogoutClick,
                 modifier = Modifier.fillMaxWidth()

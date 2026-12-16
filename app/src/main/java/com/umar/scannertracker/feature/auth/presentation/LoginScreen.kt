@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.collect
 import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
 import com.umar.scannertracker.core.device.DeviceInfoProvider
 import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.dashboard.presentation.DashboardScreen
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 
@@ -27,6 +28,7 @@ class LoginScreen : Screen {
             LoginScreenModel(
                 loginRepository = ApiLoginRepository(context),
                 sessionStore = AccessTokenStore(context),
+                userStore = AuthUserStore(context),
                 androidId = deviceInfo.androidId,
                 onDeviceRegistrationResolved = { scanner ->
                     if (scanner == null) ScannerSetupStore.clear(context)
@@ -39,7 +41,7 @@ class LoginScreen : Screen {
         LaunchedEffect(screenModel, navigator) {
             screenModel.effects.collect { effect ->
                 when (effect) {
-                    is LoginEffect.OpenDashboard -> navigator.replaceAll(DashboardScreen(effect.username))
+                    is LoginEffect.OpenDashboard -> navigator.replaceAll(DashboardScreen(effect.displayName))
                 }
             }
         }

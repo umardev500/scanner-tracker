@@ -3,9 +3,11 @@ package com.umar.scannertracker.feature.auth.presentation
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.auth.data.LoginResult
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
+import com.umar.scannertracker.feature.auth.model.AuthUser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,12 +23,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface LoginEffect {
-    data class OpenDashboard(val username: String) : LoginEffect
+    data class OpenDashboard(val displayName: String) : LoginEffect
 }
 
 class LoginScreenModel(
     private val loginRepository: LoginRepository,
     private val sessionStore: AccessTokenStore,
+    private val userStore: AuthUserStore,
     private val androidId: String?,
     private val onDeviceRegistrationResolved: (ScannerModel?) -> Unit
 ) : ScreenModel {
@@ -45,7 +48,8 @@ class LoginScreenModel(
                     sessionRead.await()
                 }
                 if (session != null) {
-                    effectChannel.send(LoginEffect.OpenDashboard(session.username))
+                    val displayName = userStore.get()?.dashboardName ?: session.username
+                    effectChannel.send(LoginEffect.OpenDashboard(displayName))
                 } else {
                     finishSessionRestore()
                 }
@@ -87,11 +91,11 @@ class LoginScreenModel(
                 )) {
                     is LoginResult.DeviceRegistered -> {
                         onDeviceRegistrationResolved(result.scanner)
-                        effectChannel.send(LoginEffect.OpenDashboard(credentials.username))
+                        effectChannel.send(LoginEffect.OpenDashboard(result.user.dashboardNameOr(credentials.username)))
                     }
-                    LoginResult.DeviceNotRegistered -> {
+                    is LoginResult.DeviceNotRegistered -> {
                         onDeviceRegistrationResolved(null)
-                        effectChannel.send(LoginEffect.OpenDashboard(credentials.username))
+                        effectChannel.send(LoginEffect.OpenDashboard(result.user.dashboardNameOr(credentials.username)))
                     }
                     LoginResult.InvalidCredentials -> showFormError("The username or password is incorrect.")
                     LoginResult.ServiceUnavailable -> showFormError(
@@ -115,6 +119,12 @@ class LoginScreenModel(
     private fun finishSessionRestore() {
         _uiState.update { it.copy(isRestoringSession = false) }
     }
+
+    private val AuthUser.dashboardName: String
+        get() = name.takeIf(String::isNotBlank) ?: username
+
+    private fun AuthUser?.dashboardNameOr(fallback: String): String =
+        this?.dashboardName?.takeIf(String::isNotBlank) ?: fallback
 
     private companion object {
         const val MIN_SESSION_CHECK_DISPLAY_MS = 700L

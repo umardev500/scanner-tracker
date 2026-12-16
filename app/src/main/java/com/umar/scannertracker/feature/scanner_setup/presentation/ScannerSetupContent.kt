@@ -62,7 +62,7 @@ fun ScannerSetupContent(
     onAssetTagChange: (String) -> Unit = {},
     onNameChange: (String) -> Unit = {},
     onSerialNumberChange: (String) -> Unit = {},
-    onSaveClick: (ScannerSetupPayload, DeviceInfo) -> Unit = { _, _ -> },
+    onSaveClick: (ScannerSetupPayload) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -299,7 +299,7 @@ fun ScannerSetupContent(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 focusManager.clearFocus()
-                                if (uiState.canSubmit) onSaveClick(uiState.toPayload(), deviceInfo)
+                                if (uiState.canSubmit) onSaveClick(uiState.toPayload())
                             }
                         ),
                         shape = inputShape,
@@ -314,7 +314,7 @@ fun ScannerSetupContent(
                     Button(
                         onClick = {
                             focusManager.clearFocus()
-                            onSaveClick(uiState.toPayload(), deviceInfo)
+                            onSaveClick(uiState.toPayload())
                         },
                         enabled = uiState.canSubmit,
                         modifier = Modifier

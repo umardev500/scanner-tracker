@@ -5,11 +5,14 @@ import android.net.Uri
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
 import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.model.AuthRole
+import com.umar.scannertracker.feature.auth.model.AuthUser
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,8 +24,8 @@ data class AuthSession(
 )
 
 sealed interface LoginResult {
-    data class DeviceRegistered(val scanner: ScannerModel) : LoginResult
-    data object DeviceNotRegistered : LoginResult
+    data class DeviceRegistered(val scanner: ScannerModel, val user: AuthUser?) : LoginResult
+    data class DeviceNotRegistered(val user: AuthUser?) : LoginResult
     data object InvalidCredentials : LoginResult
     data object ServiceUnavailable : LoginResult
 }
@@ -33,6 +36,7 @@ fun interface LoginRepository {
 
 class ApiLoginRepository(context: Context) : LoginRepository {
     private val tokenStore = AccessTokenStore(context.applicationContext)
+    private val userStore = AuthUserStore(context.applicationContext)
 
     override suspend fun signIn(
         username: String,
@@ -64,6 +68,16 @@ class ApiLoginRepository(context: Context) : LoginRepository {
         }
             .onFailure { logDebug("Access token storage failed: ${it.javaClass.simpleName}") }
 
+        userStore.clear()
+        val user = try {
+            fetchCurrentUser(session).also { userStore.save(it) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logDebug("Profile fetch failed after successful login: ${error.javaClass.simpleName}")
+            null
+        }
+
         val scanner = try {
             androidId?.takeIf(String::isNotBlank)?.let { findScanner(it, session) }
         } catch (cancelled: CancellationException) {
@@ -73,7 +87,8 @@ class ApiLoginRepository(context: Context) : LoginRepository {
             null
         }
 
-        if (scanner == null) LoginResult.DeviceNotRegistered else LoginResult.DeviceRegistered(scanner)
+        if (scanner == null) LoginResult.DeviceNotRegistered(user)
+        else LoginResult.DeviceRegistered(scanner, user)
     }
 
     private fun login(username: String, password: String): AuthSession {
@@ -165,6 +180,53 @@ class ApiLoginRepository(context: Context) : LoginRepository {
                 model = scannerJson.getString("model"),
                 serialNumber = scannerJson.getString("serial_number"),
                 status = scannerJson.optString("status", "available")
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun fetchCurrentUser(session: AuthSession): AuthUser {
+        val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/me"
+        logDebug("Request: GET $requestUrl")
+        logDebug("Authorization: ${session.tokenType} [REDACTED]")
+
+        val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECTION_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "${session.tokenType} ${session.accessToken}")
+        }
+
+        return try {
+            val statusCode = connection.responseCode
+            val responseStream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            logDebug("Current user response: HTTP $statusCode, ${responseBody.length} characters")
+            if (statusCode !in 200..299) throw IOException("Current user request failed: HTTP $statusCode")
+
+            val response = JSONObject(responseBody)
+            val userJson = response.getJSONObject("user")
+            val rolesJson = response.optJSONArray("roles") ?: JSONArray()
+            val roles = List(rolesJson.length()) { index ->
+                rolesJson.getJSONObject(index).let { roleJson ->
+                    AuthRole(id = roleJson.optInt("id"), name = roleJson.optString("name"))
+                }
+            }
+            val permissionsJson = response.optJSONArray("permissions") ?: JSONArray()
+            val permissions = List(permissionsJson.length()) { index -> permissionsJson.getString(index) }
+
+            AuthUser(
+                id = userJson.getInt("id"),
+                name = userJson.optString("name"),
+                username = userJson.optString("username"),
+                email = userJson.optString("email"),
+                bio = userJson.optString("bio"),
+                phone = userJson.optString("phone"),
+                jobTitle = userJson.optString("job_title"),
+                roles = roles,
+                permissions = permissions
             )
         } finally {
             connection.disconnect()
