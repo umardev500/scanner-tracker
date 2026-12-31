@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,21 +33,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
@@ -140,17 +133,19 @@ fun DashboardContent(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "Hi, $name",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (scannerCheckedOut) {
-                        "Your scanner is checked out. Return it when finished."
-                    } else {
-                        "Check out or return your assigned scanner."
+                    text = when {
+                        scannerCheckedOut -> "Your scanner is checked out."
+                        scannerAvailable -> "Your assigned scanner is ready."
+                        else -> "Your scanner is currently unavailable."
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -173,27 +168,20 @@ fun DashboardContent(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Quick actions",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = "Scanner action",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-
                 Button(
                     onClick = if (scannerCheckedOut) onReturnClick else onCheckoutClick,
                     enabled = (scannerAvailable || scannerCheckedOut) && processingAction == null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
-                        disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
-                    )
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     if (processingAction != null) {
                         CircularProgressIndicator(
@@ -226,8 +214,6 @@ fun DashboardContent(
                     )
                 }
             }
-
-                CraftedByFooter()
 
             }
         }
@@ -281,40 +267,6 @@ private fun DashboardHeaderArt(modifier: Modifier = Modifier) {
             color = tertiary.copy(alpha = 0.25f),
             radius = 2.dp.toPx(),
             center = Offset(size.width * 0.81f, size.height * 0.54f)
-        )
-    }
-}
-
-@Composable
-private fun CraftedByFooter() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = buildAnnotatedString {
-                append("Crafted by ")
-                withStyle(
-                    SpanStyle(
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    append("umar")
-                }
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = "Software Engineer | Tech Enthusiast",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-            textAlign = TextAlign.Center
         )
     }
 }
@@ -434,20 +386,7 @@ private fun RegisteredScannerCard(scanner: ScannerModel) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .drawWithContent {
-                drawContent()
-                val strokeWidth = 1.dp.toPx()
-                drawRoundRect(
-                    color = cardBorderColor,
-                    cornerRadius = CornerRadius(20.dp.toPx()),
-                    style = Stroke(
-                        width = strokeWidth,
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(7.dp.toPx(), 5.dp.toPx())
-                        )
-                    )
-                )
-            },
+            .border(1.dp, cardBorderColor, RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
@@ -519,17 +458,14 @@ private fun RegisteredScannerCard(scanner: ScannerModel) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp)
+                    .height(1.dp)
             ) {
                 val y = size.height / 2
                 drawLine(
-                    color = cardBorderColor.copy(alpha = 0.8f),
+                    color = cardBorderColor,
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(
-                        floatArrayOf(7.dp.toPx(), 5.dp.toPx())
-                    )
+                    strokeWidth = 1.dp.toPx()
                 )
             }
 
