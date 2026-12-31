@@ -1,6 +1,9 @@
 package com.umar.scannertracker.core.security
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -11,7 +14,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Stores the API access token encrypted with an Android Keystore key. */
-class AccessTokenStore(context: Context) {
+@Singleton
+class AccessTokenStore @Inject constructor(@ApplicationContext context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun save(

@@ -1,12 +1,17 @@
 package com.umar.scannertracker.feature.auth.presentation
 
 import android.util.Log
+import cafe.adriel.voyager.hilt.ScreenModelFactory
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.auth.data.LoginResult
+import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import com.umar.scannertracker.feature.auth.model.AuthUser
 import kotlinx.coroutines.CancellationException
@@ -28,13 +33,17 @@ sealed interface LoginEffect {
     ) : LoginEffect
 }
 
-class LoginScreenModel(
+class LoginScreenModel @AssistedInject constructor(
     private val loginRepository: LoginRepository,
     private val sessionManager: SessionManager,
     private val userStore: AuthUserStore,
-    private val androidId: String?,
-    private val onDeviceRegistrationResolved: (ScannerModel?) -> Unit
+    private val scannerStore: ScannerSetupStore,
+    @Assisted private val androidId: String?
 ) : ScreenModel {
+    @AssistedFactory
+    interface Factory : ScreenModelFactory {
+        fun create(androidId: String?): LoginScreenModel
+    }
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
@@ -55,7 +64,9 @@ class LoginScreenModel(
                         loginRepository.findRegisteredScanner(
                             androidId = androidId,
                             accessToken = session.accessToken
-                        ).also(onDeviceRegistrationResolved)
+                        ).also { scanner ->
+                            if (scanner == null) scannerStore.clear() else scannerStore.save(scanner)
+                        }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -108,15 +119,15 @@ class LoginScreenModel(
                     androidId
                 )) {
                     is LoginResult.DeviceRegistered -> {
-                        onDeviceRegistrationResolved(result.scanner)
+                        scannerStore.save(result.scanner)
                         effectChannel.send(LoginEffect.OpenDashboard(result.user.dashboardNameOr(credentials.username)))
                     }
                     is LoginResult.DeviceNotRegistered -> {
-                        onDeviceRegistrationResolved(null)
+                        scannerStore.clear()
                         effectChannel.send(LoginEffect.OpenDashboard(result.user.dashboardNameOr(credentials.username)))
                     }
                     is LoginResult.DeviceLookupFailed -> {
-                        onDeviceRegistrationResolved(null)
+                        scannerStore.clear()
                         effectChannel.send(
                             LoginEffect.OpenDashboard(
                                 displayName = result.user.dashboardNameOr(credentials.username),

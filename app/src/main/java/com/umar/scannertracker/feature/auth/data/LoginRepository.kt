@@ -1,10 +1,10 @@
 package com.umar.scannertracker.feature.auth.data
 
-import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
 import com.umar.scannertracker.core.security.AccessTokenStore
+import javax.inject.Inject
 import com.umar.scannertracker.feature.auth.model.AuthRole
 import com.umar.scannertracker.feature.auth.model.AuthUser
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
@@ -43,9 +43,10 @@ fun interface LoginRepository {
     suspend fun logout(accessToken: String? = null): Boolean = true
 }
 
-class ApiLoginRepository(context: Context) : LoginRepository {
-    private val tokenStore = AccessTokenStore(context.applicationContext)
-    private val userStore = AuthUserStore(context.applicationContext)
+class ApiLoginRepository @Inject constructor(
+    private val tokenStore: AccessTokenStore,
+    private val userStore: AuthUserStore
+) : LoginRepository {
 
     override suspend fun signIn(
         username: String,

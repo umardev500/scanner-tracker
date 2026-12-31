@@ -9,22 +9,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.hilt.getScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.umar.scannertracker.core.device.DeviceInfoProvider
-import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.core.di.ScreenDependencies
+import dagger.hilt.android.EntryPointAccessors
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
 import com.umar.scannertracker.feature.dashboard.presentation.DashboardScreen
-import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
-import com.umar.scannertracker.feature.scanner_setup.data.ScannerRegistrationRepository
 import kotlinx.coroutines.flow.collect
 
 class ScannerSetupScreen(private val username: String = "") : Screen {
@@ -33,19 +32,18 @@ class ScannerSetupScreen(private val username: String = "") : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         var showSessionExpiredDialog by rememberSaveable { mutableStateOf(false) }
-        val screenModel = rememberScreenModel {
-            ScannerSetupScreenModel(
-                deviceInfo = DeviceInfoProvider.get(context),
-                registrationRepository = ScannerRegistrationRepository(context)
-            )
+        val dependencies = remember(context) {
+            EntryPointAccessors.fromApplication(context.applicationContext, ScreenDependencies::class.java)
         }
+        val scannerStore = dependencies.scannerSetupStore()
+        val screenModel = getScreenModel<ScannerSetupScreenModel>()
         val uiState by screenModel.uiState.collectAsState()
 
         LaunchedEffect(screenModel, navigator) {
             screenModel.effects.collect { effect ->
                 when (effect) {
                     is ScannerSetupEffect.RegistrationCompleted -> {
-                        ScannerSetupStore.save(context, effect.scanner)
+                        scannerStore.save(effect.scanner)
                         navigator.replaceAll(DashboardScreen(username))
                     }
                     ScannerSetupEffect.SessionExpired -> {
@@ -69,9 +67,9 @@ class ScannerSetupScreen(private val username: String = "") : Screen {
                 modifier = Modifier.padding(horizontal = 24.dp),
                 onDismissRequest = {
                     showSessionExpiredDialog = false
-                    AccessTokenStore(context).clear()
-                    AuthUserStore(context).clear()
-                    ScannerSetupStore.clear(context)
+                    dependencies.accessTokenStore().clear()
+                    dependencies.authUserStore().clear()
+                    scannerStore.clear()
                     navigator.replaceAll(LoginScreen())
                 },
                 title = { Text("Session expired") },
@@ -80,9 +78,9 @@ class ScannerSetupScreen(private val username: String = "") : Screen {
                     TextButton(
                         onClick = {
                             showSessionExpiredDialog = false
-                            AccessTokenStore(context).clear()
-                            AuthUserStore(context).clear()
-                            ScannerSetupStore.clear(context)
+                            dependencies.accessTokenStore().clear()
+                            dependencies.authUserStore().clear()
+                            scannerStore.clear()
                             navigator.replaceAll(LoginScreen())
                         }
                     ) {

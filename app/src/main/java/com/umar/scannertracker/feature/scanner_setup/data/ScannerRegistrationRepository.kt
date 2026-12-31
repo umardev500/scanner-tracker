@@ -1,11 +1,11 @@
 package com.umar.scannertracker.feature.scanner_setup.data
 
-import android.content.Context
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
 import com.umar.scannertracker.core.device.DeviceInfo
 import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.auth.data.SessionManager
+import javax.inject.Inject
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerSetupPayload
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +15,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class ScannerRegistrationRepository(context: Context) {
-    private val sessionManager = SessionManager(context.applicationContext)
+class ScannerRegistrationRepository @Inject constructor(
+    private val sessionManager: SessionManager
+) {
 
     suspend fun register(payload: ScannerSetupPayload, deviceInfo: DeviceInfo): ScannerModel =
         withContext(Dispatchers.IO) {

@@ -1,6 +1,7 @@
 package com.umar.scannertracker.feature.scanner_setup.presentation
 
 import cafe.adriel.voyager.core.model.ScreenModel
+import javax.inject.Inject
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.umar.scannertracker.core.device.DeviceInfo
 import com.umar.scannertracker.feature.auth.data.SessionExpiredException
@@ -21,7 +22,7 @@ sealed interface ScannerSetupEffect {
     data object SessionExpired : ScannerSetupEffect
 }
 
-class ScannerSetupScreenModel(
+class ScannerSetupScreenModel @Inject constructor(
     val deviceInfo: DeviceInfo,
     private val registrationRepository: ScannerRegistrationRepository
 ) : ScreenModel {

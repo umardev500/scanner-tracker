@@ -1,9 +1,10 @@
 package com.umar.scannertracker.feature.auth.data
 
-import android.content.Context
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
 import com.umar.scannertracker.core.security.AccessTokenStore
+import javax.inject.Inject
+import javax.inject.Singleton
 import com.umar.scannertracker.core.security.StoredSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -16,8 +17,8 @@ import java.net.URL
 import java.time.Instant
 
 /** Renews the saved session before its access token expires. */
-class SessionManager(context: Context) {
-    private val store = AccessTokenStore(context.applicationContext)
+@Singleton
+class SessionManager @Inject constructor(private val store: AccessTokenStore) {
 
     suspend fun currentSession(): StoredSession? = withContext(Dispatchers.IO) {
         refreshMutex.withLock {

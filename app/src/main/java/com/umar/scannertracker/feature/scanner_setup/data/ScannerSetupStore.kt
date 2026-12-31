@@ -2,20 +2,19 @@ package com.umar.scannertracker.feature.scanner_setup.data
 
 import android.content.Context
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 
-object ScannerSetupStore {
-    private const val PREFERENCES_NAME = "scanner_setup"
-    private const val KEY_ID = "id"
-    private const val KEY_ASSET_TAG = "asset_tag"
-    private const val KEY_NAME = "name"
-    private const val KEY_MODEL = "model"
-    private const val KEY_SERIAL_NUMBER = "serial_number"
-    private const val KEY_STATUS = "status"
+/** Keeps the last known scanner locally for quick dashboard restoration. */
+@Singleton
+class ScannerSetupStore @Inject constructor(
+    @ApplicationContext context: Context
+) {
+    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    fun save(context: Context, scanner: ScannerModel) {
-        context.applicationContext
-            .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .edit()
+    fun save(scanner: ScannerModel) {
+        preferences.edit()
             .putInt(KEY_ID, scanner.id)
             .putString(KEY_ASSET_TAG, scanner.assetTag)
             .putString(KEY_NAME, scanner.name)
@@ -25,18 +24,11 @@ object ScannerSetupStore {
             .apply()
     }
 
-    fun clear(context: Context) {
-        context.applicationContext
-            .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .clear()
-            .apply()
+    fun clear() {
+        preferences.edit().clear().apply()
     }
 
-    fun get(context: Context): ScannerModel? {
-        val preferences = context.applicationContext
-            .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-
+    fun get(): ScannerModel? {
         if (!preferences.contains(KEY_ID)) return null
 
         return ScannerModel(
@@ -47,5 +39,15 @@ object ScannerSetupStore {
             serialNumber = preferences.getString(KEY_SERIAL_NUMBER, "").orEmpty(),
             status = preferences.getString(KEY_STATUS, "available").orEmpty()
         )
+    }
+
+    private companion object {
+        const val PREFERENCES_NAME = "scanner_setup"
+        const val KEY_ID = "id"
+        const val KEY_ASSET_TAG = "asset_tag"
+        const val KEY_NAME = "name"
+        const val KEY_MODEL = "model"
+        const val KEY_SERIAL_NUMBER = "serial_number"
+        const val KEY_STATUS = "status"
     }
 }

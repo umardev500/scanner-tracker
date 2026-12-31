@@ -1,13 +1,17 @@
 package com.umar.scannertracker.feature.auth.data
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import com.umar.scannertracker.feature.auth.model.AuthRole
 import com.umar.scannertracker.feature.auth.model.AuthUser
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Persists the profile and access information returned by GET /auth/me. */
-class AuthUserStore(context: Context) {
+@Singleton
+class AuthUserStore @Inject constructor(@ApplicationContext context: Context) {
     private val preferences = context.applicationContext
         .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 

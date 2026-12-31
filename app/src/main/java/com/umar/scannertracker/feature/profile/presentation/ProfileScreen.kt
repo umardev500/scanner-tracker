@@ -94,14 +94,11 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.umar.scannertracker.R
-import com.umar.scannertracker.core.security.AccessTokenStore
-import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
-import com.umar.scannertracker.feature.auth.data.AuthUserStore
+import com.umar.scannertracker.core.di.ScreenDependencies
+import dagger.hilt.android.EntryPointAccessors
 import com.umar.scannertracker.feature.auth.data.SessionExpiredException
-import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.auth.model.AuthUser
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
-import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.ui.icon.HeroIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -115,9 +112,13 @@ class ProfileScreen : Screen {
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
         val snackbarHostState = remember { SnackbarHostState() }
-        val loginRepository = remember(context) { ApiLoginRepository(context) }
-        val sessionManager = remember(context) { SessionManager(context) }
-        val userStore = remember(context) { AuthUserStore(context) }
+        val dependencies = remember(context) {
+            EntryPointAccessors.fromApplication(context.applicationContext, ScreenDependencies::class.java)
+        }
+        val loginRepository = dependencies.loginRepository()
+        val sessionManager = dependencies.sessionManager()
+        val userStore = dependencies.authUserStore()
+        val scannerStore = dependencies.scannerSetupStore()
 
         var authUser by remember { mutableStateOf(userStore.get()) }
         var isRefreshing by remember { mutableStateOf(false) }
@@ -264,7 +265,7 @@ class ProfileScreen : Screen {
 
                         SessionCard(
                             onLogoutClick = {
-                                if (ScannerSetupStore.get(context)?.isInUse == true) {
+                                if (scannerStore.get()?.isInUse == true) {
                                     showScannerInUseDialog = true
                                 } else {
                                     showLogoutConfirmation = true
@@ -307,7 +308,7 @@ class ProfileScreen : Screen {
                             showLogoutConfirmation = false
                             scope.launch {
                                 runCatching { loginRepository.logout() }
-                                ScannerSetupStore.clear(context)
+                                scannerStore.clear()
                                 navigator.replaceAll(LoginScreen())
                             }
                         }
@@ -328,9 +329,9 @@ class ProfileScreen : Screen {
                 modifier = Modifier.padding(horizontal = 24.dp),
                 onDismissRequest = {
                     showSessionExpiredDialog = false
-                    AccessTokenStore(context).clear()
+                    dependencies.accessTokenStore().clear()
                     userStore.clear()
-                    ScannerSetupStore.clear(context)
+                    scannerStore.clear()
                     navigator.replaceAll(LoginScreen())
                 },
                 title = { Text("Session expired") },
@@ -339,9 +340,9 @@ class ProfileScreen : Screen {
                     TextButton(
                         onClick = {
                             showSessionExpiredDialog = false
-                            AccessTokenStore(context).clear()
+                            dependencies.accessTokenStore().clear()
                             userStore.clear()
-                            ScannerSetupStore.clear(context)
+                            scannerStore.clear()
                             navigator.replaceAll(LoginScreen())
                         }
                     ) {

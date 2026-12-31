@@ -1,6 +1,10 @@
 package com.umar.scannertracker.feature.dashboard.presentation
 
 import android.util.Log
+import cafe.adriel.voyager.hilt.ScreenModelFactory
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.umar.scannertracker.feature.auth.data.SessionExpiredException
@@ -8,6 +12,7 @@ import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
 import com.umar.scannertracker.feature.dashboard.data.ScannerPhotoRequiredException
 import com.umar.scannertracker.feature.auth.data.LoginRepository
+import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -38,15 +43,23 @@ sealed interface DashboardEffect {
     data object SessionExpired : DashboardEffect
 }
 
-class DashboardScreenModel(
-    scannerInfo: ScannerModel?,
-    initialLookupError: String? = null,
+class DashboardScreenModel @AssistedInject constructor(
+    @Assisted scannerInfo: ScannerModel?,
+    @Assisted("lookupError") initialLookupError: String?,
     private val checkoutRepository: ScannerCheckoutRepository,
     private val loginRepository: LoginRepository,
     private val sessionManager: SessionManager,
-    private val androidId: String?,
-    private val onScannerUpdated: (ScannerModel?) -> Unit
+    private val scannerStore: ScannerSetupStore,
+    @Assisted("androidId") private val androidId: String?
 ) : ScreenModel {
+    @AssistedFactory
+    interface Factory : ScreenModelFactory {
+        fun create(
+            scannerInfo: ScannerModel?,
+            @Assisted("lookupError") initialLookupError: String?,
+            @Assisted("androidId") androidId: String?
+        ): DashboardScreenModel
+    }
     private val _uiState = MutableStateFlow(
         DashboardUiState(
             scannerInfo = scannerInfo,
@@ -75,7 +88,7 @@ class DashboardScreenModel(
             try {
                 val accessToken = sessionManager.accessToken()
                 val scanner = loginRepository.findRegisteredScanner(androidId, accessToken)
-                onScannerUpdated(scanner)
+                persistScanner(scanner)
                 _uiState.update {
                     it.copy(
                         scannerInfo = scanner,
@@ -173,7 +186,7 @@ class DashboardScreenModel(
                     ScannerAction.CheckOut -> checkoutRepository.checkOut(scannerInfo, androidId, photoBytes)
                     ScannerAction.Return -> checkoutRepository.returnScanner(scannerInfo, androidId, photoBytes)
                 }
-                onScannerUpdated(updatedScanner)
+                persistScanner(updatedScanner)
                 _uiState.update {
                     it.copy(scannerInfo = updatedScanner, processingAction = null)
                 }
@@ -216,6 +229,10 @@ class DashboardScreenModel(
 
     fun dismissAction() {
         _uiState.update { it.copy(pendingAction = null) }
+    }
+
+    private fun persistScanner(scanner: ScannerModel?) {
+        if (scanner == null) scannerStore.clear() else scannerStore.save(scanner)
     }
 
     private companion object {

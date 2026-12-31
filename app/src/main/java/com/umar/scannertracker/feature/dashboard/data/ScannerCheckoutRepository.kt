@@ -1,11 +1,11 @@
 package com.umar.scannertracker.feature.dashboard.data
 
-import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
 import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.auth.data.SessionManager
+import javax.inject.Inject
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -18,8 +18,9 @@ import java.util.UUID
 
 class ScannerPhotoRequiredException(message: String) : IOException(message)
 
-class ScannerCheckoutRepository(context: Context) {
-    private val sessionManager = SessionManager(context.applicationContext)
+class ScannerCheckoutRepository @Inject constructor(
+    private val sessionManager: SessionManager
+) {
 
     suspend fun checkOut(
         scanner: ScannerModel,

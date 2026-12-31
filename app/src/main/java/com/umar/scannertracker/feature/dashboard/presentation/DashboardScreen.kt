@@ -24,19 +24,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.hilt.getScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.umar.scannertracker.core.security.AccessTokenStore
-import com.umar.scannertracker.core.device.DeviceInfoProvider
-import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
-import com.umar.scannertracker.feature.auth.data.SessionManager
-import com.umar.scannertracker.feature.auth.data.AuthUserStore
+import com.umar.scannertracker.core.di.ScreenDependencies
+import dagger.hilt.android.EntryPointAccessors
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
-import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
 import com.umar.scannertracker.feature.profile.presentation.ProfileScreen
-import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.feature.scanner_setup.presentation.ScannerSetupScreen
 
 class DashboardScreen(
@@ -50,20 +45,16 @@ class DashboardScreen(
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
         var showSessionExpiredDialog by rememberSaveable { mutableStateOf(false) }
-        val authUser = AuthUserStore(context).get()
-        val deviceInfo = remember(context) { DeviceInfoProvider.get(context) }
-        val screenModel = rememberScreenModel {
-            DashboardScreenModel(
-                scannerInfo = ScannerSetupStore.get(context),
+        val dependencies = remember(context) {
+            EntryPointAccessors.fromApplication(context.applicationContext, ScreenDependencies::class.java)
+        }
+        val scannerStore = dependencies.scannerSetupStore()
+        val authUser = dependencies.authUserStore().get()
+        val screenModel = getScreenModel<DashboardScreenModel, DashboardScreenModel.Factory> { factory ->
+            factory.create(
+                scannerInfo = scannerStore.get(),
                 initialLookupError = initialLookupError,
-                checkoutRepository = ScannerCheckoutRepository(context),
-                loginRepository = ApiLoginRepository(context),
-                sessionManager = SessionManager(context),
-                androidId = deviceInfo.androidId,
-                onScannerUpdated = { scanner ->
-                    if (scanner == null) ScannerSetupStore.clear(context)
-                    else ScannerSetupStore.save(context, scanner)
-                }
+                androidId = dependencies.deviceInfo().androidId
             )
         }
         val uiState by screenModel.uiState.collectAsState()
@@ -99,7 +90,7 @@ class DashboardScreen(
         }
 
         LaunchedEffect(screenModel) {
-            screenModel.refreshScannerInfo(ScannerSetupStore.get(context))
+            screenModel.refreshScannerInfo(scannerStore.get())
         }
 
         LaunchedEffect(screenModel, navigator) {
@@ -126,8 +117,8 @@ class DashboardScreen(
                     onSetUpDeviceClick = { navigator.push(ScannerSetupScreen(username)) },
                     onLogoutClick = {
                         scope.launch {
-                            runCatching { ApiLoginRepository(context).logout() }
-                            ScannerSetupStore.clear(context)
+                            runCatching { dependencies.loginRepository().logout() }
+                            scannerStore.clear()
                             navigator.replaceAll(LoginScreen())
                         }
                     }
@@ -191,9 +182,9 @@ class DashboardScreen(
                 modifier = Modifier.padding(horizontal = 24.dp),
                 onDismissRequest = {
                     showSessionExpiredDialog = false
-                    AccessTokenStore(context).clear()
-                    AuthUserStore(context).clear()
-                    ScannerSetupStore.clear(context)
+                    dependencies.accessTokenStore().clear()
+                    dependencies.authUserStore().clear()
+                    scannerStore.clear()
                     navigator.replaceAll(LoginScreen())
                 },
                 title = { Text("Session expired") },
@@ -202,9 +193,9 @@ class DashboardScreen(
                     TextButton(
                         onClick = {
                             showSessionExpiredDialog = false
-                            AccessTokenStore(context).clear()
-                            AuthUserStore(context).clear()
-                            ScannerSetupStore.clear(context)
+                            dependencies.accessTokenStore().clear()
+                            dependencies.authUserStore().clear()
+                            scannerStore.clear()
                             navigator.replaceAll(LoginScreen())
                         }
                     ) {
