@@ -67,7 +67,7 @@ class ScannerCheckoutRepository(context: Context) {
                 throw SessionExpiredException()
             }
             if (statusCode !in 200..299) {
-                throw IOException(errorMessage(statusCode, responseBody))
+                throw IOException(errorMessage(statusCode, responseBody, connection.contentType))
             }
 
             val actionResponseScanner = scannerFromResponse(responseBody, scanner, successfulStatus)
@@ -114,7 +114,7 @@ class ScannerCheckoutRepository(context: Context) {
                 throw IOException("This device is no longer registered with a scanner.")
             }
             if (statusCode !in 200..299) {
-                throw IOException(errorMessage(statusCode, responseBody))
+                throw IOException(errorMessage(statusCode, responseBody, connection.contentType))
             }
 
             val response = JSONObject(responseBody)
@@ -159,14 +159,38 @@ class ScannerCheckoutRepository(context: Context) {
         )
     }
 
-    private fun errorMessage(statusCode: Int, responseBody: String): String {
-        val serverMessage = runCatching {
-            val response = JSONObject(responseBody)
+    private fun errorMessage(
+        statusCode: Int,
+        responseBody: String,
+        contentType: String? = null
+    ): String {
+        val trimmedBody = responseBody.trim()
+        val jsonMessage = runCatching {
+            val response = JSONObject(trimmedBody)
             response.optString("message").takeIf(String::isNotBlank)
                 ?: response.optString("error").takeIf(String::isNotBlank)
         }.getOrNull()
 
-        return serverMessage ?: when (statusCode) {
+        val plainTextMessage = trimmedBody.takeIf {
+            jsonMessage == null &&
+                it.isNotBlank() &&
+                contentType?.contains("text/plain", ignoreCase = true) == true
+        }
+
+        val serverMessage = jsonMessage ?: plainTextMessage
+        if (serverMessage != null) {
+            return if (statusCode == HttpURLConnection.HTTP_BAD_REQUEST &&
+                serverMessage.contains("photo is required", ignoreCase = true)
+            ) {
+                serverMessage.replaceFirstChar(Char::uppercase)
+                    .let { if (it.endsWith('.')) it else "$it." }
+            } else {
+                serverMessage
+            }
+        }
+
+        return when (statusCode) {
+            HttpURLConnection.HTTP_BAD_REQUEST -> "Invalid request. Please try again."
             HttpURLConnection.HTTP_UNAUTHORIZED -> "Your session has expired. Please sign in again."
             HttpURLConnection.HTTP_FORBIDDEN -> "You don't have permission to perform this action."
             HttpURLConnection.HTTP_NOT_FOUND -> "This scanner could not be found. Refresh and try again."
