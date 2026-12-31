@@ -173,6 +173,7 @@ class DashboardScreen(
                 onPhotoConfirmed = { pngBytes ->
                     screenModel.submitPhotoAction(photoRequiredAction, pngBytes)
                 },
+                onTimestampRequested = screenModel::trustedCaptureTimestamp,
                 onDismiss = screenModel::cancelPhotoAction
             )
         }

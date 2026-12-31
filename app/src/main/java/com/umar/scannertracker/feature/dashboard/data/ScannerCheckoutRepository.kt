@@ -56,6 +56,45 @@ class ScannerCheckoutRepository @Inject constructor(
             )
         }
 
+    suspend fun serverTimestamp(): String = withContext(Dispatchers.IO) {
+        val accessToken = sessionManager.accessToken()
+        val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/time"
+        val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECTION_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            useCaches = false
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("Authorization", "Bearer $accessToken")
+        }
+
+        try {
+            val statusCode = connection.responseCode
+            if (statusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                throw SessionExpiredException()
+            }
+            if (statusCode !in 200..299) {
+                throw IOException("Unable to get trusted server time (HTTP $statusCode).")
+            }
+
+            val responseBody = connection.inputStream
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            val utcTimestamp = JSONObject(responseBody).optString("utc")
+                .takeIf(String::isNotBlank)
+                ?: throw IOException("The server time response did not include a UTC timestamp.")
+
+            try {
+                java.time.Instant.parse(utcTimestamp).toString()
+            } catch (error: Exception) {
+                throw IOException("The server returned an invalid UTC timestamp.", error)
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private suspend fun updateScanner(
         scanner: ScannerModel,
         action: String,

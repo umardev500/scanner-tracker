@@ -71,6 +71,15 @@ class DashboardScreenModel @AssistedInject constructor(
     private val effectChannel = Channel<DashboardEffect>(capacity = Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
 
+    suspend fun trustedCaptureTimestamp(): String {
+        return try {
+            checkoutRepository.serverTimestamp()
+        } catch (error: SessionExpiredException) {
+            effectChannel.send(DashboardEffect.SessionExpired)
+            throw error
+        }
+    }
+
     fun refreshScannerInfo(scannerInfo: ScannerModel?) {
         _uiState.update { state ->
             state.copy(

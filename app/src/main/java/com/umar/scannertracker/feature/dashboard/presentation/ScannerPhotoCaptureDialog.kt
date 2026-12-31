@@ -1,12 +1,7 @@
 package com.umar.scannertracker.feature.dashboard.presentation
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
 import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -73,15 +68,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.time.LocalDateTime
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
-import kotlin.math.min
 
 private const val MAX_PHOTO_DIMENSION_PX = 1280
 private val WATERMARK_FORMATTER: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC+7'", Locale.US)
+        .withZone(ZoneOffset.ofHours(7))
 
 private class CapturedScannerPhoto(
     val previewBitmap: Bitmap,
@@ -92,6 +88,7 @@ private class CapturedScannerPhoto(
 fun ScannerPhotoCaptureDialog(
     action: ScannerAction,
     onPhotoConfirmed: (ByteArray) -> Unit,
+    onTimestampRequested: suspend () -> String,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -309,33 +306,48 @@ fun ScannerPhotoCaptureDialog(
                                     cameraError = null
                                     val mirrorPhoto = lensFacing == CameraSelector.LENS_FACING_FRONT
 
-                                    activeCapture.takePicture(
-                                        mainExecutor,
-                                        object : ImageCapture.OnImageCapturedCallback() {
-                                            override fun onCaptureSuccess(image: ImageProxy) {
-                                                scope.launch {
-                                                    val result = runCatching {
-                                                        withContext(Dispatchers.Default) {
-                                                            image.use { proxy ->
-                                                                encodeCapturedPhoto(proxy, mirrorPhoto)
+                                    scope.launch {
+                                        try {
+                                            val trustedTimestamp = onTimestampRequested()
+                                            activeCapture.takePicture(
+                                                mainExecutor,
+                                                object : ImageCapture.OnImageCapturedCallback() {
+                                                    override fun onCaptureSuccess(image: ImageProxy) {
+                                                        scope.launch {
+                                                            val result = runCatching {
+                                                                withContext(Dispatchers.Default) {
+                                                                    image.use { proxy ->
+                                                                        encodeCapturedPhoto(
+                                                                            proxy,
+                                                                            mirrorPhoto,
+                                                                            trustedTimestamp
+                                                                        )
+                                                                    }
+                                                                }
                                                             }
+                                                            isCapturing = false
+                                                            result
+                                                                .onSuccess { capturedPhoto = it }
+                                                                .onFailure {
+                                                                    cameraError = it.message
+                                                                        ?: "Failed to process photo."
+                                                                }
                                                         }
                                                     }
-                                                    isCapturing = false
-                                                    result
-                                                        .onSuccess { capturedPhoto = it }
-                                                        .onFailure {
-                                                            cameraError = it.message ?: "Failed to process photo."
-                                                        }
-                                                }
-                                            }
 
-                                            override fun onError(exception: ImageCaptureException) {
-                                                isCapturing = false
-                                                cameraError = exception.message ?: "Failed to capture photo."
-                                            }
+                                                    override fun onError(exception: ImageCaptureException) {
+                                                        isCapturing = false
+                                                        cameraError = exception.message
+                                                            ?: "Failed to capture photo."
+                                                    }
+                                                }
+                                            )
+                                        } catch (error: Exception) {
+                                            isCapturing = false
+                                            cameraError = error.message
+                                                ?: "Could not get trusted server time."
                                         }
-                                    )
+                                    }
                                 }
                             )
                             .semantics {
@@ -405,7 +417,8 @@ fun ScannerPhotoCaptureDialog(
 
 private fun encodeCapturedPhoto(
     imageProxy: ImageProxy,
-    mirrorHorizontally: Boolean
+    mirrorHorizontally: Boolean,
+    trustedTimestamp: String
 ): CapturedScannerPhoto {
     val sourceBitmap = imageProxy.toBitmap()
     val rotationDegrees = imageProxy.imageInfo.rotationDegrees.toFloat()
@@ -442,7 +455,7 @@ private fun encodeCapturedPhoto(
         sourceBitmap.recycle()
     }
 
-    val watermarkedBitmap = drawTimestampWatermark(finalBitmap)
+    val watermarkedBitmap = drawTimestampWatermark(finalBitmap, trustedTimestamp)
     if (watermarkedBitmap !== finalBitmap) {
         finalBitmap.recycle()
     }
@@ -460,52 +473,46 @@ private fun encodeCapturedPhoto(
     )
 }
 
-private fun drawTimestampWatermark(source: Bitmap): Bitmap {
-    val result = if (source.isMutable) {
-        source
-    } else {
-        source.copy(Bitmap.Config.ARGB_8888, true)
-    }
-
-    val timestamp = LocalDateTime.now().format(WATERMARK_FORMATTER)
-    val canvas = Canvas(result)
-    val minDimension = min(result.width, result.height).toFloat()
+private fun drawTimestampWatermark(source: Bitmap, trustedTimestamp: String): Bitmap {
+    val result = if (source.isMutable) source else source.copy(Bitmap.Config.ARGB_8888, true)
+    val timestamp = WATERMARK_FORMATTER.format(Instant.parse(trustedTimestamp))
+    val canvas = android.graphics.Canvas(result)
+    val minDimension = minOf(result.width, result.height).toFloat()
     val textSize = (minDimension * 0.036f).coerceIn(22f, 44f)
     val horizontalPadding = textSize * 0.6f
     val verticalPadding = textSize * 0.35f
     val margin = minDimension * 0.035f
-
-    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE
+    val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
         this.textSize = textSize
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        typeface = android.graphics.Typeface.create(
+            android.graphics.Typeface.MONOSPACE,
+            android.graphics.Typeface.BOLD
+        )
     }
-
-    val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.argb(150, 0, 0, 0)
-        style = Paint.Style.FILL
+    val backgroundPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(150, 0, 0, 0)
     }
-
     val textWidth = textPaint.measureText(timestamp)
     val fontMetrics = textPaint.fontMetrics
     val textHeight = fontMetrics.descent - fontMetrics.ascent
-
-    val rectRight = result.width - margin
-    val rectBottom = result.height - margin
-    val rectLeft = rectRight - textWidth - (horizontalPadding * 2f)
-    val rectTop = rectBottom - textHeight - (verticalPadding * 2f)
+    val right = result.width - margin
+    val bottom = result.height - margin
+    val left = right - textWidth - horizontalPadding * 2f
+    val top = bottom - textHeight - verticalPadding * 2f
     val cornerRadius = textSize * 0.35f
 
     canvas.drawRoundRect(
-        RectF(rectLeft, rectTop, rectRight, rectBottom),
+        android.graphics.RectF(left, top, right, bottom),
         cornerRadius,
         cornerRadius,
         backgroundPaint
     )
-
-    val textX = rectLeft + horizontalPadding
-    val textBaselineY = rectTop + verticalPadding - fontMetrics.ascent
-    canvas.drawText(timestamp, textX, textBaselineY, textPaint)
-
+    canvas.drawText(
+        timestamp,
+        left + horizontalPadding,
+        top + verticalPadding - fontMetrics.ascent,
+        textPaint
+    )
     return result
 }
