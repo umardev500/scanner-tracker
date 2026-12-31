@@ -1,10 +1,12 @@
 package com.umar.scannertracker.feature.dashboard.presentation
 
+import android.util.Log
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
+import com.umar.scannertracker.feature.dashboard.data.ScannerPhotoRequiredException
 import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 data class DashboardUiState(
     val scannerInfo: ScannerModel?,
     val pendingAction: ScannerAction? = null,
+    val photoRequiredAction: ScannerAction? = null,
     val processingAction: ScannerAction? = null,
     val isRefreshing: Boolean = false,
     val refreshError: String? = null,
@@ -114,15 +117,48 @@ class DashboardScreenModel(
         val scannerInfo = _uiState.value.scannerInfo ?: return
         if (_uiState.value.processingAction != null || _uiState.value.isRefreshing) return
 
+        executeScannerAction(action = action, scannerInfo = scannerInfo, photoBytes = null)
+    }
+
+    fun submitPhotoAction(action: ScannerAction, photoBytes: ByteArray) {
+        val scannerInfo = _uiState.value.scannerInfo ?: return
+        if (_uiState.value.processingAction != null || _uiState.value.isRefreshing) return
+
+        executeScannerAction(action = action, scannerInfo = scannerInfo, photoBytes = photoBytes)
+    }
+
+    fun cancelPhotoAction() {
+        _uiState.update { it.copy(photoRequiredAction = null) }
+    }
+
+    fun onCameraPermissionDenied() {
         _uiState.update {
-            it.copy(pendingAction = null, processingAction = action, actionError = null)
+            it.copy(
+                photoRequiredAction = null,
+                actionError = "Camera permission is required to take a scanner photo."
+            )
+        }
+    }
+
+    private fun executeScannerAction(
+        action: ScannerAction,
+        scannerInfo: ScannerModel,
+        photoBytes: ByteArray?
+    ) {
+        _uiState.update {
+            it.copy(
+                pendingAction = null,
+                photoRequiredAction = null,
+                processingAction = action,
+                actionError = null
+            )
         }
 
         screenModelScope.launch {
             try {
                 val updatedScanner = when (action) {
-                    ScannerAction.CheckOut -> checkoutRepository.checkOut(scannerInfo, androidId)
-                    ScannerAction.Return -> checkoutRepository.returnScanner(scannerInfo, androidId)
+                    ScannerAction.CheckOut -> checkoutRepository.checkOut(scannerInfo, androidId, photoBytes)
+                    ScannerAction.Return -> checkoutRepository.returnScanner(scannerInfo, androidId, photoBytes)
                 }
                 onScannerUpdated(updatedScanner)
                 _uiState.update {
@@ -133,7 +169,28 @@ class DashboardScreenModel(
             } catch (_: SessionExpiredException) {
                 _uiState.update { it.copy(processingAction = null) }
                 effectChannel.send(DashboardEffect.SessionExpired)
+            } catch (photoRequired: ScannerPhotoRequiredException) {
+                _uiState.update {
+                    if (photoBytes == null) {
+                        it.copy(
+                            processingAction = null,
+                            photoRequiredAction = action,
+                            actionError = null
+                        )
+                    } else {
+                        it.copy(
+                            processingAction = null,
+                            actionError = photoRequired.message ?: "A scanner photo is required."
+                        )
+                    }
+                }
             } catch (error: Exception) {
+                Log.e(
+                    LOG_TAG,
+                    "Scanner action $action failed (withPhoto=${photoBytes != null}, " +
+                        "photoSizeBytes=${photoBytes?.size ?: 0}): ${error.javaClass.simpleName}: ${error.message}",
+                    error
+                )
                 _uiState.update {
                     it.copy(
                         processingAction = null,
@@ -146,5 +203,9 @@ class DashboardScreenModel(
 
     fun dismissAction() {
         _uiState.update { it.copy(pendingAction = null) }
+    }
+
+    private companion object {
+        const val LOG_TAG = "ScannerTrackerApi"
     }
 }

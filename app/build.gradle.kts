@@ -72,6 +72,11 @@ dependencies {
     implementation(libs.voyager.bottomSheetNavigator)
     implementation(libs.voyager.tabNavigator)
 
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+
     ksp(libs.hilt.compiler)
     // Hilt's processor uses Kotlin metadata parsing; align it with the Kotlin compiler version.
     ksp(libs.kotlin.metadata.jvm)

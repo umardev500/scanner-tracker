@@ -1,5 +1,9 @@
 package com.umar.scannertracker.feature.dashboard.presentation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -7,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
@@ -58,6 +63,36 @@ class DashboardScreen(private val username: String = "") : Screen {
             )
         }
         val uiState by screenModel.uiState.collectAsState()
+        var hasCameraPermission by remember {
+            mutableStateOf(
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+            )
+        }
+        val cameraPermissionLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            hasCameraPermission = granted
+            if (!granted) {
+                screenModel.onCameraPermissionDenied()
+            }
+        }
+
+        val photoRequiredAction = uiState.photoRequiredAction
+        LaunchedEffect(photoRequiredAction) {
+            if (photoRequiredAction != null) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+                hasCameraPermission = granted
+                if (!granted) {
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                }
+            }
+        }
 
         LaunchedEffect(screenModel) {
             screenModel.refreshScannerInfo(ScannerSetupStore.get(context))
@@ -133,6 +168,16 @@ class DashboardScreen(private val username: String = "") : Screen {
                         Text("Cancel")
                     }
                 }
+            )
+        }
+
+        if (photoRequiredAction != null && hasCameraPermission) {
+            ScannerPhotoCaptureDialog(
+                action = photoRequiredAction,
+                onPhotoConfirmed = { pngBytes ->
+                    screenModel.submitPhotoAction(photoRequiredAction, pngBytes)
+                },
+                onDismiss = screenModel::cancelPhotoAction
             )
         }
 
