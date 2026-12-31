@@ -9,48 +9,61 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import java.time.Instant
 
 /** Stores the API access token encrypted with an Android Keystore key. */
 class AccessTokenStore(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    fun save(token: String, username: String, expiresAt: String) {
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply {
-            init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        }
-        val encryptedToken = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
-        val storedValue = cipher.iv + encryptedToken
+    fun save(
+        token: String,
+        refreshToken: String,
+        sessionId: String,
+        tokenType: String,
+        username: String,
+        expiresAt: String
+    ) {
+        val encryptedToken = encrypt(token)
+        val encryptedRefreshToken = encrypt(refreshToken)
 
         preferences.edit()
-            .putString(KEY_ENCRYPTED_TOKEN, Base64.encodeToString(storedValue, Base64.NO_WRAP))
+            .putString(KEY_ENCRYPTED_TOKEN, encryptedToken)
+            .putString(KEY_ENCRYPTED_REFRESH_TOKEN, encryptedRefreshToken)
+            .putString(KEY_SESSION_ID, sessionId)
+            .putString(KEY_TOKEN_TYPE, tokenType)
             .putString(KEY_USERNAME, username)
             .putString(KEY_EXPIRES_AT, expiresAt)
             .apply()
     }
 
-    fun getValidSession(): StoredSession? {
+    private fun encrypt(value: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply {
+            init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        }
+        val encryptedToken = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val storedValue = cipher.iv + encryptedToken
+        return Base64.encodeToString(storedValue, Base64.NO_WRAP)
+    }
+
+    fun getSession(): StoredSession? {
         val token = get() ?: return null
         val username = preferences.getString(KEY_USERNAME, null)
         val expiresAt = preferences.getString(KEY_EXPIRES_AT, null)
-        val isNotExpired = expiresAt?.let { value ->
-            runCatching { Instant.parse(value).isAfter(Instant.now()) }.getOrDefault(false)
-        } == true
-
-        if (username.isNullOrBlank() || !isNotExpired) {
-            clear()
-            return null
-        }
+        if (username.isNullOrBlank() || expiresAt.isNullOrBlank()) return null
 
         return StoredSession(
             accessToken = token,
+            refreshToken = readEncrypted(KEY_ENCRYPTED_REFRESH_TOKEN).orEmpty(),
+            sessionId = preferences.getString(KEY_SESSION_ID, null).orEmpty(),
+            tokenType = preferences.getString(KEY_TOKEN_TYPE, "Bearer") ?: "Bearer",
             username = username,
             expiresAt = expiresAt.orEmpty()
         )
     }
 
-    fun get(): String? {
-        val encodedValue = preferences.getString(KEY_ENCRYPTED_TOKEN, null) ?: return null
+    fun get(): String? = readEncrypted(KEY_ENCRYPTED_TOKEN)
+
+    private fun readEncrypted(key: String): String? {
+        val encodedValue = preferences.getString(key, null) ?: return null
 
         return runCatching {
             val storedValue = Base64.decode(encodedValue, Base64.NO_WRAP)
@@ -62,7 +75,7 @@ class AccessTokenStore(context: Context) {
             }
             cipher.doFinal(encryptedToken).toString(Charsets.UTF_8)
         }.getOrElse {
-            clear()
+            if (key == KEY_ENCRYPTED_TOKEN) clear()
             null
         }
     }
@@ -70,6 +83,9 @@ class AccessTokenStore(context: Context) {
     fun clear() {
         preferences.edit()
             .remove(KEY_ENCRYPTED_TOKEN)
+            .remove(KEY_ENCRYPTED_REFRESH_TOKEN)
+            .remove(KEY_SESSION_ID)
+            .remove(KEY_TOKEN_TYPE)
             .remove(KEY_USERNAME)
             .remove(KEY_EXPIRES_AT)
             .apply()
@@ -97,6 +113,9 @@ class AccessTokenStore(context: Context) {
     private companion object {
         const val PREFERENCES_NAME = "auth_session"
         const val KEY_ENCRYPTED_TOKEN = "encrypted_access_token"
+        const val KEY_ENCRYPTED_REFRESH_TOKEN = "encrypted_refresh_token"
+        const val KEY_SESSION_ID = "session_id"
+        const val KEY_TOKEN_TYPE = "token_type"
         const val KEY_USERNAME = "username"
         const val KEY_EXPIRES_AT = "expires_at"
         const val KEY_ALIAS = "scanner_tracker_access_token"
@@ -109,6 +128,9 @@ class AccessTokenStore(context: Context) {
 
 data class StoredSession(
     val accessToken: String,
+    val refreshToken: String,
+    val sessionId: String,
+    val tokenType: String,
     val username: String,
     val expiresAt: String
 )

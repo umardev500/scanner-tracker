@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
-import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,15 +15,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class ScannerCheckoutRepository(context: Context) {
-    private val accessTokenStore = AccessTokenStore(context.applicationContext)
+    private val sessionManager = SessionManager(context.applicationContext)
 
     suspend fun checkOut(scanner: ScannerModel, androidId: String?): ScannerModel =
         updateScanner(scanner, "checkout", "checked_out", androidId)
 
     suspend fun returnScanner(scanner: ScannerModel, androidId: String?): ScannerModel =
         withContext(Dispatchers.IO) {
-            val accessToken = accessTokenStore.get()
-                ?: throw IOException("Your session has expired. Please sign in again.")
+            val accessToken = sessionManager.accessToken()
             val latestScanner = findScannerByAndroidId(androidId, accessToken)
             if (!latestScanner.isInUse) {
                 throw IOException("This scanner is no longer checked out to this device. Refresh the dashboard.")
@@ -44,8 +43,7 @@ class ScannerCheckoutRepository(context: Context) {
         androidId: String?,
         existingAccessToken: String? = null
     ): ScannerModel = withContext(Dispatchers.IO) {
-        val accessToken = existingAccessToken ?: accessTokenStore.get()
-            ?: throw IOException("Your session has expired. Please sign in again.")
+        val accessToken = existingAccessToken ?: sessionManager.accessToken()
         val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/scanners/${scanner.id}/$action"
         logDebug("Request: POST $requestUrl")
         logDebug("Authorization: Bearer [REDACTED]")

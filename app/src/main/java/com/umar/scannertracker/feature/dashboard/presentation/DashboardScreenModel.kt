@@ -2,18 +2,16 @@ package com.umar.scannertracker.feature.dashboard.presentation
 
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
 import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class DashboardUiState(
     val scannerInfo: ScannerModel?,
@@ -33,7 +31,7 @@ class DashboardScreenModel(
     scannerInfo: ScannerModel?,
     private val checkoutRepository: ScannerCheckoutRepository,
     private val loginRepository: LoginRepository,
-    private val accessTokenStore: AccessTokenStore,
+    private val sessionManager: SessionManager,
     private val androidId: String?,
     private val onScannerUpdated: (ScannerModel?) -> Unit
 ) : ScreenModel {
@@ -55,8 +53,7 @@ class DashboardScreenModel(
         screenModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true, refreshError = null) }
             try {
-                val accessToken = withContext(Dispatchers.IO) { accessTokenStore.get() }
-                    ?: throw IllegalStateException("Your session has expired. Please sign in again.")
+                val accessToken = sessionManager.accessToken()
                 val scanner = loginRepository.findRegisteredScanner(androidId, accessToken)
                 onScannerUpdated(scanner)
                 _uiState.update {

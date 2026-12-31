@@ -13,7 +13,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.flow.collect
 import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
 import com.umar.scannertracker.core.device.DeviceInfoProvider
-import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.dashboard.presentation.DashboardScreen
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
@@ -27,7 +27,7 @@ class LoginScreen : Screen {
         val screenModel = rememberScreenModel {
             LoginScreenModel(
                 loginRepository = ApiLoginRepository(context),
-                sessionStore = AccessTokenStore(context),
+                sessionManager = SessionManager(context),
                 userStore = AuthUserStore(context),
                 androidId = deviceInfo.androidId,
                 onDeviceRegistrationResolved = { scanner ->

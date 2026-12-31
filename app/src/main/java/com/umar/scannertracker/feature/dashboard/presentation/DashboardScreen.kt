@@ -21,6 +21,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.umar.scannertracker.core.security.AccessTokenStore
 import com.umar.scannertracker.core.device.DeviceInfoProvider
 import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
+import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
 import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
@@ -42,7 +43,7 @@ class DashboardScreen(private val username: String = "") : Screen {
                 scannerInfo = ScannerSetupStore.get(context),
                 checkoutRepository = ScannerCheckoutRepository(context),
                 loginRepository = ApiLoginRepository(context),
-                accessTokenStore = accessTokenStore,
+                sessionManager = SessionManager(context),
                 androidId = deviceInfo.androidId,
                 onScannerUpdated = { scanner ->
                     if (scanner == null) ScannerSetupStore.clear(context)

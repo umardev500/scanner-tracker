@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
 import com.umar.scannertracker.core.device.DeviceInfo
-import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerSetupPayload
 import kotlinx.coroutines.Dispatchers
@@ -15,12 +15,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class ScannerRegistrationRepository(context: Context) {
-    private val tokenStore = AccessTokenStore(context.applicationContext)
+    private val sessionManager = SessionManager(context.applicationContext)
 
     suspend fun register(payload: ScannerSetupPayload, deviceInfo: DeviceInfo): ScannerModel =
         withContext(Dispatchers.IO) {
-            val accessToken = tokenStore.get()
-                ?: throw IOException("Your login session has expired. Please sign in again.")
+            val accessToken = sessionManager.accessToken()
             val androidId = deviceInfo.androidId?.takeIf(String::isNotBlank)
                 ?: throw IOException("This device's Android ID is unavailable.")
             val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/scanners"

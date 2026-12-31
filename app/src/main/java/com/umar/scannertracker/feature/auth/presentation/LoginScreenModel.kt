@@ -2,14 +2,13 @@ package com.umar.scannertracker.feature.auth.presentation
 
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import com.umar.scannertracker.core.security.AccessTokenStore
+import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.auth.data.LoginResult
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import com.umar.scannertracker.feature.auth.model.AuthUser
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -20,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 sealed interface LoginEffect {
     data class OpenDashboard(val displayName: String) : LoginEffect
@@ -28,7 +26,7 @@ sealed interface LoginEffect {
 
 class LoginScreenModel(
     private val loginRepository: LoginRepository,
-    private val sessionStore: AccessTokenStore,
+    private val sessionManager: SessionManager,
     private val userStore: AuthUserStore,
     private val androidId: String?,
     private val onDeviceRegistrationResolved: (ScannerModel?) -> Unit
@@ -43,7 +41,7 @@ class LoginScreenModel(
         screenModelScope.launch {
             try {
                 val session = coroutineScope {
-                    val sessionRead = async(Dispatchers.IO) { sessionStore.getValidSession() }
+                    val sessionRead = async { sessionManager.currentSession() }
                     delay(MIN_SESSION_CHECK_DISPLAY_MS)
                     sessionRead.await()
                 }
@@ -66,7 +64,7 @@ class LoginScreenModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                sessionStore.clear()
+                // Keep the saved session if the refresh service is temporarily unavailable.
                 finishSessionRestore()
             }
         }

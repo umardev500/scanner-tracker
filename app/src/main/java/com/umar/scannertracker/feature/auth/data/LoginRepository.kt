@@ -17,8 +17,10 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class AuthSession(
+data class TokenResponse(
     val accessToken: String,
+    val refreshToken: String = "",
+    val sessionId: String = "",
     val tokenType: String,
     val expiresAt: String
 )
@@ -64,6 +66,9 @@ class ApiLoginRepository(context: Context) : LoginRepository {
         runCatching {
             tokenStore.save(
                 token = session.accessToken,
+                refreshToken = session.refreshToken,
+                sessionId = session.sessionId,
+                tokenType = session.tokenType,
                 username = username.trim(),
                 expiresAt = session.expiresAt
             )
@@ -98,7 +103,7 @@ class ApiLoginRepository(context: Context) : LoginRepository {
             val deviceId = androidId?.takeIf(String::isNotBlank) ?: return@withContext null
             findScanner(
                 androidId = deviceId,
-                session = AuthSession(
+                session = TokenResponse(
                     accessToken = accessToken,
                     tokenType = "Bearer",
                     expiresAt = ""
@@ -106,7 +111,7 @@ class ApiLoginRepository(context: Context) : LoginRepository {
             )
         }
 
-    private fun login(username: String, password: String): AuthSession {
+    private fun login(username: String, password: String): TokenResponse {
         val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/login"
         logDebug("Request: POST $requestUrl")
         logDebug("Request body: {username: [REDACTED], password: [REDACTED]}")
@@ -145,8 +150,10 @@ class ApiLoginRepository(context: Context) : LoginRepository {
             }
 
             val response = JSONObject(responseBody)
-            AuthSession(
+            TokenResponse(
                 accessToken = response.getString("access_token"),
+                refreshToken = response.getString("refresh_token"),
+                sessionId = response.getString("session_id"),
                 tokenType = response.optString("token_type", "Bearer"),
                 expiresAt = response.optString("expires_at")
             ).also { session ->
@@ -159,7 +166,7 @@ class ApiLoginRepository(context: Context) : LoginRepository {
         }
     }
 
-    private fun findScanner(androidId: String, session: AuthSession): ScannerModel? {
+    private fun findScanner(androidId: String, session: TokenResponse): ScannerModel? {
         val encodedAndroidId = Uri.encode(androidId)
         val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/scanners/by-android-id/$encodedAndroidId"
         logDebug("Request: GET ${BuildConfig.API_BASE_URL.trimEnd('/')}/scanners/by-android-id/[REDACTED]")
@@ -201,7 +208,7 @@ class ApiLoginRepository(context: Context) : LoginRepository {
         }
     }
 
-    private fun fetchCurrentUser(session: AuthSession): AuthUser {
+    private fun fetchCurrentUser(session: TokenResponse): AuthUser {
         val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/me"
         logDebug("Request: GET $requestUrl")
         logDebug("Authorization: ${session.tokenType} [REDACTED]")
