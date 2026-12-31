@@ -39,11 +39,13 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.umar.scannertracker.core.security.AccessTokenStore
+import androidx.compose.runtime.rememberCoroutineScope
+import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
 import com.umar.scannertracker.feature.auth.data.AuthUserStore
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.ui.icon.HeroIcons
+import kotlinx.coroutines.launch
 
 class ProfileScreen : Screen {
     @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +53,7 @@ class ProfileScreen : Screen {
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
         var showLogoutConfirmation by rememberSaveable { mutableStateOf(false) }
         var showScannerInUseDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -188,11 +191,12 @@ class ProfileScreen : Screen {
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            AccessTokenStore(context).clear()
-                            AuthUserStore(context).clear()
-                            ScannerSetupStore.clear(context)
                             showLogoutConfirmation = false
-                            navigator.replaceAll(LoginScreen())
+                            scope.launch {
+                                runCatching { ApiLoginRepository(context).logout() }
+                                ScannerSetupStore.clear(context)
+                                navigator.replaceAll(LoginScreen())
+                            }
                         }
                     ) {
                         Text("Log out", color = MaterialTheme.colorScheme.error)

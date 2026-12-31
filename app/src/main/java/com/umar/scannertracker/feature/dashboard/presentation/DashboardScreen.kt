@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
@@ -18,7 +20,6 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.umar.scannertracker.core.security.AccessTokenStore
 import com.umar.scannertracker.core.device.DeviceInfoProvider
 import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
 import com.umar.scannertracker.feature.auth.data.SessionManager
@@ -35,9 +36,9 @@ class DashboardScreen(private val username: String = "") : Screen {
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
         val authUser = AuthUserStore(context).get()
         val deviceInfo = remember(context) { DeviceInfoProvider.get(context) }
-        val accessTokenStore = AccessTokenStore(context)
         val screenModel = rememberScreenModel {
             DashboardScreenModel(
                 scannerInfo = ScannerSetupStore.get(context),
@@ -69,10 +70,11 @@ class DashboardScreen(private val username: String = "") : Screen {
                     canSetUpDevice = authUser?.permissions?.contains(SETUP_SCANNER_PERMISSION) == true,
                     onSetUpDeviceClick = { navigator.push(ScannerSetupScreen(username)) },
                     onLogoutClick = {
-                        accessTokenStore.clear()
-                        AuthUserStore(context).clear()
-                        ScannerSetupStore.clear(context)
-                        navigator.replaceAll(LoginScreen())
+                        scope.launch {
+                            runCatching { ApiLoginRepository(context).logout() }
+                            ScannerSetupStore.clear(context)
+                            navigator.replaceAll(LoginScreen())
+                        }
                     }
                 )
             } else {

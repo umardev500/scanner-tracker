@@ -120,6 +120,25 @@ class LoginScreenModel(
         }
     }
 
+    fun logout() {
+        if (_uiState.value.isLoading) return
+
+        screenModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val token = sessionManager.currentSession()?.accessToken
+                loginRepository.logout(token)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Ignore logout network exceptions, session is cleared locally regardless
+            } finally {
+                userStore.clear()
+                _uiState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
     private fun showFormError(message: String) {
         _uiState.update { it.copy(formError = message) }
     }

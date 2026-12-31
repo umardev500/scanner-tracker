@@ -36,6 +36,8 @@ fun interface LoginRepository {
     suspend fun signIn(username: String, password: String, androidId: String?): LoginResult
 
     suspend fun findRegisteredScanner(androidId: String?, accessToken: String): ScannerModel? = null
+
+    suspend fun logout(accessToken: String? = null): Boolean = true
 }
 
 class ApiLoginRepository(context: Context) : LoginRepository {
@@ -110,6 +112,45 @@ class ApiLoginRepository(context: Context) : LoginRepository {
                 )
             )
         }
+
+    override suspend fun logout(accessToken: String?): Boolean = withContext(Dispatchers.IO) {
+        val token = accessToken ?: tokenStore.get()
+        if (token.isNullOrBlank()) {
+            tokenStore.clear()
+            userStore.clear()
+            return@withContext true
+        }
+
+        val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/logout"
+        logDebug("Request: POST $requestUrl")
+        logDebug("Authorization: Bearer [REDACTED]")
+
+        val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = CONNECTION_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer $token")
+        }
+
+        try {
+            val statusCode = connection.responseCode
+            val responseStream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            logDebug("Logout response: HTTP $statusCode, ${responseBody.length} characters")
+
+            statusCode == HttpURLConnection.HTTP_NO_CONTENT || statusCode in 200..299
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logDebug("Logout request failed: ${error.javaClass.simpleName}")
+            false
+        } finally {
+            tokenStore.clear()
+            userStore.clear()
+            connection.disconnect()
+        }
+    }
 
     private fun login(username: String, password: String): TokenResponse {
         val requestUrl = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/login"
