@@ -25,6 +25,7 @@ data class DashboardUiState(
     val processingAction: ScannerAction? = null,
     val isRefreshing: Boolean = false,
     val refreshError: String? = null,
+    val lookupError: String? = null,
     val actionError: String? = null
 )
 
@@ -39,13 +40,19 @@ sealed interface DashboardEffect {
 
 class DashboardScreenModel(
     scannerInfo: ScannerModel?,
+    initialLookupError: String? = null,
     private val checkoutRepository: ScannerCheckoutRepository,
     private val loginRepository: LoginRepository,
     private val sessionManager: SessionManager,
     private val androidId: String?,
     private val onScannerUpdated: (ScannerModel?) -> Unit
 ) : ScreenModel {
-    private val _uiState = MutableStateFlow(DashboardUiState(scannerInfo))
+    private val _uiState = MutableStateFlow(
+        DashboardUiState(
+            scannerInfo = scannerInfo,
+            lookupError = initialLookupError
+        )
+    )
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     private val effectChannel = Channel<DashboardEffect>(capacity = Channel.BUFFERED)
@@ -73,7 +80,8 @@ class DashboardScreenModel(
                     it.copy(
                         scannerInfo = scanner,
                         pendingAction = null,
-                        isRefreshing = false
+                        isRefreshing = false,
+                        lookupError = null
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -82,6 +90,11 @@ class DashboardScreenModel(
                 _uiState.update { it.copy(isRefreshing = false) }
                 effectChannel.send(DashboardEffect.SessionExpired)
             } catch (error: Exception) {
+                Log.e(
+                    LOG_TAG,
+                    "Dashboard refresh failed: ${error.javaClass.simpleName}: ${error.message}",
+                    error
+                )
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,

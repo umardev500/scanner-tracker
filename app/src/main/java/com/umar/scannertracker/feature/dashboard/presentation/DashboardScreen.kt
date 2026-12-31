@@ -39,7 +39,10 @@ import com.umar.scannertracker.feature.profile.presentation.ProfileScreen
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerSetupStore
 import com.umar.scannertracker.feature.scanner_setup.presentation.ScannerSetupScreen
 
-class DashboardScreen(private val username: String = "") : Screen {
+class DashboardScreen(
+    private val username: String = "",
+    private val initialLookupError: String? = null
+) : Screen {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
@@ -52,6 +55,7 @@ class DashboardScreen(private val username: String = "") : Screen {
         val screenModel = rememberScreenModel {
             DashboardScreenModel(
                 scannerInfo = ScannerSetupStore.get(context),
+                initialLookupError = initialLookupError,
                 checkoutRepository = ScannerCheckoutRepository(context),
                 loginRepository = ApiLoginRepository(context),
                 sessionManager = SessionManager(context),
@@ -116,6 +120,7 @@ class DashboardScreen(private val username: String = "") : Screen {
             if (scannerInfo == null) {
                 UnregisteredDeviceContent(
                     username = username,
+                    lookupError = uiState.lookupError,
                     refreshError = uiState.refreshError,
                     canSetUpDevice = authUser?.permissions?.contains(SETUP_SCANNER_PERMISSION) == true,
                     onSetUpDeviceClick = { navigator.push(ScannerSetupScreen(username)) },

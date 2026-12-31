@@ -322,6 +322,7 @@ private fun CraftedByFooter() {
 @Composable
 fun UnregisteredDeviceContent(
     username: String,
+    lookupError: String? = null,
     refreshError: String? = null,
     canSetUpDevice: Boolean = false,
     onSetUpDeviceClick: () -> Unit = {},
@@ -329,6 +330,7 @@ fun UnregisteredDeviceContent(
     modifier: Modifier = Modifier
 ) {
     val name = username.trim().substringBefore('@').ifBlank { "there" }
+    val hasLookupError = lookupError != null
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -367,7 +369,11 @@ fun UnregisteredDeviceContent(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "This device isn't registered",
+                text = if (hasLookupError) {
+                    "Couldn't verify this device"
+                } else {
+                    "This device isn't registered"
+                },
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -375,7 +381,8 @@ fun UnregisteredDeviceContent(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Contact your administrator to register this device before using scanner features.",
+                text = lookupError
+                    ?: "Contact your administrator to register this device before using scanner features.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

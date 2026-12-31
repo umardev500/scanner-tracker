@@ -28,6 +28,7 @@ data class TokenResponse(
 sealed interface LoginResult {
     data class DeviceRegistered(val scanner: ScannerModel, val user: AuthUser?) : LoginResult
     data class DeviceNotRegistered(val user: AuthUser?) : LoginResult
+    data class DeviceLookupFailed(val user: AuthUser?, val message: String) : LoginResult
     data object InvalidCredentials : LoginResult
     data object ServiceUnavailable : LoginResult
 }
@@ -87,17 +88,28 @@ class ApiLoginRepository(context: Context) : LoginRepository {
             null
         }
 
-        val scanner = try {
-            androidId?.takeIf(String::isNotBlank)?.let { findScanner(it, session) }
+        val scannerResult = try {
+            val scanner = androidId?.takeIf(String::isNotBlank)?.let { findScanner(it, session) }
+            if (scanner == null) {
+                LoginResult.DeviceNotRegistered(user)
+            } else {
+                LoginResult.DeviceRegistered(scanner, user)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            logDebug("Scanner lookup failed after successful login: ${error.javaClass.simpleName}")
-            null
+            Log.e(
+                LOG_TAG,
+                "Scanner lookup failed after successful login: ${error.javaClass.simpleName}: ${error.message}",
+                error
+            )
+            LoginResult.DeviceLookupFailed(
+                user = user,
+                message = error.message ?: "Couldn't verify this device. Please try again."
+            )
         }
 
-        if (scanner == null) LoginResult.DeviceNotRegistered(user)
-        else LoginResult.DeviceRegistered(scanner, user)
+        scannerResult
     }
 
     override suspend fun findRegisteredScanner(androidId: String?, accessToken: String): ScannerModel? =
@@ -223,12 +235,28 @@ class ApiLoginRepository(context: Context) : LoginRepository {
 
         return try {
             val statusCode = connection.responseCode
+            val contentType = connection.contentType
             val responseStream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
             val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            logDebug("Scanner lookup response: HTTP $statusCode, ${responseBody.length} characters")
+            logDebug("Scanner lookup response: HTTP $statusCode, contentType=$contentType, ${responseBody.length} characters")
 
-            if (statusCode == HttpURLConnection.HTTP_NOT_FOUND) return null
-            if (statusCode !in 200..299) throw ScannerLookupException(statusCode)
+            if (statusCode == HttpURLConnection.HTTP_NOT_FOUND) {
+                Log.w(LOG_TAG, "Scanner lookup returned HTTP 404 (device not registered)")
+                return null
+            }
+            if (statusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                Log.e(LOG_TAG, "Scanner lookup unauthorized: HTTP $statusCode, body=${responseBody.take(MAX_LOG_BODY_CHARS)}")
+                throw SessionExpiredException()
+            }
+            if (statusCode !in 200..299) {
+                val message = lookupErrorMessage(statusCode, responseBody, contentType)
+                Log.e(
+                    LOG_TAG,
+                    "Scanner lookup failed: HTTP $statusCode, contentType=$contentType, " +
+                        "body=${responseBody.take(MAX_LOG_BODY_CHARS)}"
+                )
+                throw ScannerLookupException(statusCode, message)
+            }
 
             val response = JSONObject(responseBody)
             val scannerJson = response.optJSONObject("scanner")
@@ -296,8 +324,34 @@ class ApiLoginRepository(context: Context) : LoginRepository {
         }
     }
 
+    private fun lookupErrorMessage(
+        statusCode: Int,
+        responseBody: String,
+        contentType: String?
+    ): String {
+        val trimmedBody = responseBody.trim()
+        val jsonMessage = runCatching {
+            val response = JSONObject(trimmedBody)
+            response.optString("message").takeIf(String::isNotBlank)
+                ?: response.optString("error").takeIf(String::isNotBlank)
+        }.getOrNull()
+
+        val plainTextMessage = trimmedBody.takeIf {
+            jsonMessage == null &&
+                it.isNotBlank() &&
+                contentType?.contains("text/plain", ignoreCase = true) == true
+        }
+
+        return jsonMessage ?: plainTextMessage ?: when (statusCode) {
+            HttpURLConnection.HTTP_FORBIDDEN -> "You don't have permission to access this device's scanner (HTTP 403)."
+            HttpURLConnection.HTTP_UNAUTHORIZED -> "Your session has expired. Please sign in again."
+            in 500..599 -> "Server error while checking device registration (HTTP $statusCode)."
+            else -> "Couldn't verify this device (HTTP $statusCode). Please try again."
+        }
+    }
+
     private class LoginApiException(val statusCode: Int) : IOException()
-    private class ScannerLookupException(val statusCode: Int) : IOException()
+    private class ScannerLookupException(val statusCode: Int, message: String) : IOException(message)
 
     private fun logDebug(message: String) {
         if (BuildConfig.DEBUG) Log.d(LOG_TAG, message)
@@ -307,5 +361,6 @@ class ApiLoginRepository(context: Context) : LoginRepository {
         const val LOG_TAG = "ScannerTrackerApi"
         const val CONNECTION_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 15_000
+        const val MAX_LOG_BODY_CHARS = 1000
     }
 }

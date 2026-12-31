@@ -1,5 +1,6 @@
 package com.umar.scannertracker.feature.auth.presentation
 
+import android.util.Log
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.umar.scannertracker.feature.auth.data.SessionManager
@@ -21,7 +22,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface LoginEffect {
-    data class OpenDashboard(val displayName: String) : LoginEffect
+    data class OpenDashboard(
+        val displayName: String,
+        val lookupError: String? = null
+    ) : LoginEffect
 }
 
 class LoginScreenModel(
@@ -46,6 +50,7 @@ class LoginScreenModel(
                     sessionRead.await()
                 }
                 if (session != null) {
+                    var lookupError: String? = null
                     try {
                         loginRepository.findRegisteredScanner(
                             androidId = androidId,
@@ -53,11 +58,16 @@ class LoginScreenModel(
                         ).also(onDeviceRegistrationResolved)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
-                        // Keep the last known scanner on network/server errors; a 404 returns null above.
+                    } catch (error: Exception) {
+                        Log.e(
+                            LOG_TAG,
+                            "Scanner lookup failed during session restore: ${error.javaClass.simpleName}: ${error.message}",
+                            error
+                        )
+                        lookupError = error.message ?: "Couldn't verify this device. Please try again."
                     }
                     val displayName = userStore.get()?.dashboardName ?: session.username
-                    effectChannel.send(LoginEffect.OpenDashboard(displayName))
+                    effectChannel.send(LoginEffect.OpenDashboard(displayName, lookupError))
                 } else {
                     finishSessionRestore()
                 }
@@ -104,6 +114,15 @@ class LoginScreenModel(
                     is LoginResult.DeviceNotRegistered -> {
                         onDeviceRegistrationResolved(null)
                         effectChannel.send(LoginEffect.OpenDashboard(result.user.dashboardNameOr(credentials.username)))
+                    }
+                    is LoginResult.DeviceLookupFailed -> {
+                        onDeviceRegistrationResolved(null)
+                        effectChannel.send(
+                            LoginEffect.OpenDashboard(
+                                displayName = result.user.dashboardNameOr(credentials.username),
+                                lookupError = result.message
+                            )
+                        )
                     }
                     LoginResult.InvalidCredentials -> showFormError("The username or password is incorrect.")
                     LoginResult.ServiceUnavailable -> showFormError(
@@ -155,5 +174,6 @@ class LoginScreenModel(
 
     private companion object {
         const val MIN_SESSION_CHECK_DISPLAY_MS = 700L
+        const val LOG_TAG = "ScannerTrackerApi"
     }
 }

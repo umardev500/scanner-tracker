@@ -41,7 +41,12 @@ class LoginScreen : Screen {
         LaunchedEffect(screenModel, navigator) {
             screenModel.effects.collect { effect ->
                 when (effect) {
-                    is LoginEffect.OpenDashboard -> navigator.replaceAll(DashboardScreen(effect.displayName))
+                    is LoginEffect.OpenDashboard -> navigator.replaceAll(
+                        DashboardScreen(
+                            username = effect.displayName,
+                            initialLookupError = effect.lookupError
+                        )
+                    )
                 }
             }
         }
