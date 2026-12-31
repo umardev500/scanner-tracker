@@ -38,6 +38,8 @@ fun interface LoginRepository {
 
     suspend fun findRegisteredScanner(androidId: String?, accessToken: String): ScannerModel? = null
 
+    suspend fun getCurrentUser(accessToken: String): AuthUser? = null
+
     suspend fun logout(accessToken: String? = null): Boolean = true
 }
 
@@ -123,6 +125,17 @@ class ApiLoginRepository(context: Context) : LoginRepository {
                     expiresAt = ""
                 )
             )
+        }
+
+    override suspend fun getCurrentUser(accessToken: String): AuthUser =
+        withContext(Dispatchers.IO) {
+            fetchCurrentUser(
+                TokenResponse(
+                    accessToken = accessToken,
+                    tokenType = "Bearer",
+                    expiresAt = ""
+                )
+            ).also { userStore.save(it) }
         }
 
     override suspend fun logout(accessToken: String?): Boolean = withContext(Dispatchers.IO) {
@@ -295,7 +308,17 @@ class ApiLoginRepository(context: Context) : LoginRepository {
             val responseStream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
             val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             logDebug("Current user response: HTTP $statusCode, ${responseBody.length} characters")
-            if (statusCode !in 200..299) throw IOException("Current user request failed: HTTP $statusCode")
+            if (statusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                Log.e(LOG_TAG, "Current user unauthorized: HTTP $statusCode, body=${responseBody.take(MAX_LOG_BODY_CHARS)}")
+                throw SessionExpiredException()
+            }
+            if (statusCode !in 200..299) {
+                Log.e(
+                    LOG_TAG,
+                    "Current user request failed: HTTP $statusCode, body=${responseBody.take(MAX_LOG_BODY_CHARS)}"
+                )
+                throw IOException("Couldn't load profile (HTTP $statusCode).")
+            }
 
             val response = JSONObject(responseBody)
             val userJson = response.getJSONObject("user")
@@ -310,12 +333,12 @@ class ApiLoginRepository(context: Context) : LoginRepository {
 
             AuthUser(
                 id = userJson.getInt("id"),
-                name = userJson.optString("name"),
-                username = userJson.optString("username"),
-                email = userJson.optString("email"),
-                bio = userJson.optString("bio"),
-                phone = userJson.optString("phone"),
-                jobTitle = userJson.optString("job_title"),
+                name = userJson.optNonNullString("name"),
+                username = userJson.optNonNullString("username"),
+                email = userJson.optNonNullString("email"),
+                bio = userJson.optNonNullString("bio"),
+                phone = userJson.optNonNullString("phone"),
+                jobTitle = userJson.optNonNullString("job_title"),
                 roles = roles,
                 permissions = permissions
             )
@@ -323,6 +346,9 @@ class ApiLoginRepository(context: Context) : LoginRepository {
             connection.disconnect()
         }
     }
+
+    private fun JSONObject.optNonNullString(key: String): String =
+        if (isNull(key)) "" else optString(key, "")
 
     private fun lookupErrorMessage(
         statusCode: Int,

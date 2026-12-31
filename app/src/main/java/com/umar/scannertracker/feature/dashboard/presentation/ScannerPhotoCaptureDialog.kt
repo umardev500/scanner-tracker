@@ -1,7 +1,12 @@
 package com.umar.scannertracker.feature.dashboard.presentation
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -68,9 +73,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 
 private const val MAX_PHOTO_DIMENSION_PX = 1280
+private val WATERMARK_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
 
 private class CapturedScannerPhoto(
     val previewBitmap: Bitmap,
@@ -431,15 +442,70 @@ private fun encodeCapturedPhoto(
         sourceBitmap.recycle()
     }
 
+    val watermarkedBitmap = drawTimestampWatermark(finalBitmap)
+    if (watermarkedBitmap !== finalBitmap) {
+        finalBitmap.recycle()
+    }
+
     val outputStream = ByteArrayOutputStream()
-    finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+    watermarkedBitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
     val pngBytes = outputStream.toByteArray()
     Log.d(
         "ScannerTrackerApi",
-        "Captured PNG photo: ${finalBitmap.width}x${finalBitmap.height}, ${pngBytes.size} bytes (mirrored=$mirrorHorizontally, rotation=$rotationDegrees)"
+        "Captured PNG photo: ${watermarkedBitmap.width}x${watermarkedBitmap.height}, ${pngBytes.size} bytes (mirrored=$mirrorHorizontally, rotation=$rotationDegrees)"
     )
     return CapturedScannerPhoto(
-        previewBitmap = finalBitmap,
+        previewBitmap = watermarkedBitmap,
         pngBytes = pngBytes
     )
+}
+
+private fun drawTimestampWatermark(source: Bitmap): Bitmap {
+    val result = if (source.isMutable) {
+        source
+    } else {
+        source.copy(Bitmap.Config.ARGB_8888, true)
+    }
+
+    val timestamp = LocalDateTime.now().format(WATERMARK_FORMATTER)
+    val canvas = Canvas(result)
+    val minDimension = min(result.width, result.height).toFloat()
+    val textSize = (minDimension * 0.036f).coerceIn(22f, 44f)
+    val horizontalPadding = textSize * 0.6f
+    val verticalPadding = textSize * 0.35f
+    val margin = minDimension * 0.035f
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.WHITE
+        this.textSize = textSize
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    }
+
+    val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.argb(150, 0, 0, 0)
+        style = Paint.Style.FILL
+    }
+
+    val textWidth = textPaint.measureText(timestamp)
+    val fontMetrics = textPaint.fontMetrics
+    val textHeight = fontMetrics.descent - fontMetrics.ascent
+
+    val rectRight = result.width - margin
+    val rectBottom = result.height - margin
+    val rectLeft = rectRight - textWidth - (horizontalPadding * 2f)
+    val rectTop = rectBottom - textHeight - (verticalPadding * 2f)
+    val cornerRadius = textSize * 0.35f
+
+    canvas.drawRoundRect(
+        RectF(rectLeft, rectTop, rectRight, rectBottom),
+        cornerRadius,
+        cornerRadius,
+        backgroundPaint
+    )
+
+    val textX = rectLeft + horizontalPadding
+    val textBaselineY = rectTop + verticalPadding - fontMetrics.ascent
+    canvas.drawText(timestamp, textX, textBaselineY, textPaint)
+
+    return result
 }
