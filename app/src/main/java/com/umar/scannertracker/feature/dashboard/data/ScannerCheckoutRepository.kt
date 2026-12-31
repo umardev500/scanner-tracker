@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
+import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,9 @@ class ScannerCheckoutRepository(context: Context) {
             val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             logDebug("Scanner $action response: HTTP $statusCode, ${responseBody.length} characters")
 
+            if (statusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                throw SessionExpiredException()
+            }
             if (statusCode !in 200..299) {
                 throw IOException(errorMessage(statusCode, responseBody))
             }
@@ -103,6 +107,9 @@ class ScannerCheckoutRepository(context: Context) {
             val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             logDebug("Scanner Android ID lookup: HTTP $statusCode, ${responseBody.length} characters")
 
+            if (statusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                throw SessionExpiredException()
+            }
             if (statusCode == HttpURLConnection.HTTP_NOT_FOUND) {
                 throw IOException("This device is no longer registered with a scanner.")
             }

@@ -4,8 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -20,6 +23,7 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.umar.scannertracker.core.security.AccessTokenStore
 import com.umar.scannertracker.core.device.DeviceInfoProvider
 import com.umar.scannertracker.feature.auth.data.ApiLoginRepository
 import com.umar.scannertracker.feature.auth.data.SessionManager
@@ -37,6 +41,7 @@ class DashboardScreen(private val username: String = "") : Screen {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
+        var showSessionExpiredDialog by rememberSaveable { mutableStateOf(false) }
         val authUser = AuthUserStore(context).get()
         val deviceInfo = remember(context) { DeviceInfoProvider.get(context) }
         val screenModel = rememberScreenModel {
@@ -56,6 +61,16 @@ class DashboardScreen(private val username: String = "") : Screen {
 
         LaunchedEffect(screenModel) {
             screenModel.refreshScannerInfo(ScannerSetupStore.get(context))
+        }
+
+        LaunchedEffect(screenModel, navigator) {
+            screenModel.effects.collect { effect ->
+                when (effect) {
+                    DashboardEffect.SessionExpired -> {
+                        showSessionExpiredDialog = true
+                    }
+                }
+            }
         }
 
         val scannerInfo = uiState.scannerInfo
@@ -116,6 +131,34 @@ class DashboardScreen(private val username: String = "") : Screen {
                 dismissButton = {
                     TextButton(onClick = screenModel::dismissAction) {
                         Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        if (showSessionExpiredDialog) {
+            AlertDialog(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                onDismissRequest = {
+                    showSessionExpiredDialog = false
+                    AccessTokenStore(context).clear()
+                    AuthUserStore(context).clear()
+                    ScannerSetupStore.clear(context)
+                    navigator.replaceAll(LoginScreen())
+                },
+                title = { Text("Session expired") },
+                text = { Text("Your session has expired. Please sign in again.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showSessionExpiredDialog = false
+                            AccessTokenStore(context).clear()
+                            AuthUserStore(context).clear()
+                            ScannerSetupStore.clear(context)
+                            navigator.replaceAll(LoginScreen())
+                        }
+                    ) {
+                        Text("OK")
                     }
                 }
             )

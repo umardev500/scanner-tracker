@@ -3,6 +3,7 @@ package com.umar.scannertracker.feature.scanner_setup.presentation
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.umar.scannertracker.core.device.DeviceInfo
+import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.scanner_setup.data.ScannerRegistrationRepository
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerSetupPayload
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 
 sealed interface ScannerSetupEffect {
     data class RegistrationCompleted(val scanner: ScannerModel) : ScannerSetupEffect
+    data object SessionExpired : ScannerSetupEffect
 }
 
 class ScannerSetupScreenModel(
@@ -51,6 +53,8 @@ class ScannerSetupScreenModel(
                 effectChannel.send(ScannerSetupEffect.RegistrationCompleted(scanner))
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: SessionExpiredException) {
+                effectChannel.send(ScannerSetupEffect.SessionExpired)
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(

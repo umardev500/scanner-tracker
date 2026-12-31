@@ -55,7 +55,7 @@ class SessionManager(context: Context) {
     }
 
     suspend fun accessToken(): String = currentSession()?.accessToken
-        ?: throw IOException("Your session has expired. Please sign in again.")
+        ?: throw SessionExpiredException()
 
     private fun refresh(refreshToken: String): TokenResponse? {
         val url = "${BuildConfig.API_BASE_URL.trimEnd('/')}/auth/refresh"
@@ -99,3 +99,7 @@ class SessionManager(context: Context) {
         const val LOG_TAG = "ScannerTrackerApi"
     }
 }
+
+class SessionExpiredException(
+    message: String = "Your session has expired. Please sign in again."
+) : IOException(message)

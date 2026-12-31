@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.umar.scannertracker.BuildConfig
 import com.umar.scannertracker.core.device.DeviceInfo
+import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerSetupPayload
@@ -64,10 +65,13 @@ class ScannerRegistrationRepository(context: Context) {
                 val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 logDebug("Scanner registration response: HTTP $statusCode, ${responseBody.length} characters")
 
+                if (statusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                    throw SessionExpiredException()
+                }
+
                 if (statusCode !in 200..299) {
                     throw IOException(
                         when (statusCode) {
-                            HttpURLConnection.HTTP_UNAUTHORIZED -> "Your session expired. Please sign in again."
                             HttpURLConnection.HTTP_FORBIDDEN -> "You don't have permission to register scanners."
                             HttpURLConnection.HTTP_CONFLICT -> "A scanner with these details is already registered."
                             else -> "Scanner registration failed. Please try again."

@@ -2,14 +2,17 @@ package com.umar.scannertracker.feature.dashboard.presentation
 
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.auth.data.SessionManager
 import com.umar.scannertracker.feature.dashboard.data.ScannerCheckoutRepository
 import com.umar.scannertracker.feature.auth.data.LoginRepository
 import com.umar.scannertracker.feature.scanner_setup.model.ScannerModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -27,6 +30,10 @@ enum class ScannerAction {
     Return
 }
 
+sealed interface DashboardEffect {
+    data object SessionExpired : DashboardEffect
+}
+
 class DashboardScreenModel(
     scannerInfo: ScannerModel?,
     private val checkoutRepository: ScannerCheckoutRepository,
@@ -37,6 +44,9 @@ class DashboardScreenModel(
 ) : ScreenModel {
     private val _uiState = MutableStateFlow(DashboardUiState(scannerInfo))
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
+
+    private val effectChannel = Channel<DashboardEffect>(capacity = Channel.BUFFERED)
+    val effects = effectChannel.receiveAsFlow()
 
     fun refreshScannerInfo(scannerInfo: ScannerModel?) {
         _uiState.update { state ->
@@ -65,6 +75,9 @@ class DashboardScreenModel(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: SessionExpiredException) {
+                _uiState.update { it.copy(isRefreshing = false) }
+                effectChannel.send(DashboardEffect.SessionExpired)
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
@@ -117,6 +130,9 @@ class DashboardScreenModel(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: SessionExpiredException) {
+                _uiState.update { it.copy(processingAction = null) }
+                effectChannel.send(DashboardEffect.SessionExpired)
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
