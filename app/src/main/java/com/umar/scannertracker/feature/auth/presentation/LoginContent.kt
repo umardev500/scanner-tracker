@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -219,11 +220,11 @@ fun LoginContent(
                         onValueChange = onUsernameChange,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isLoading,
-                        label = { Text("Username") },
-                        placeholder = { Text("Enter your username") },
+                        label = { Text("Username", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("Enter your username", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = uiState.usernameError != null,
-                        supportingText = uiState.usernameError?.let { { Text(it) } },
+                        supportingText = uiState.usernameError?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         leadingIcon = {
                             Icon(
                                 imageVector = HeroIcons.User,
@@ -251,10 +252,10 @@ fun LoginContent(
                         state = passwordFieldState,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isLoading,
-                        label = { Text("Password") },
-                        placeholder = { Text("Enter your password") },
+                        label = { Text("Password", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("Enter your password", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         isError = uiState.passwordError != null,
-                        supportingText = uiState.passwordError?.let { { Text(it) } },
+                        supportingText = uiState.passwordError?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         textObfuscationMode = if (passwordVisible) {
                             TextObfuscationMode.Visible
                         } else {

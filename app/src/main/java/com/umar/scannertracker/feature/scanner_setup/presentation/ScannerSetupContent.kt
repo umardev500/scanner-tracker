@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -177,11 +178,11 @@ fun ScannerSetupContent(
                         onValueChange = onAssetTagChange,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isSaving,
-                        label = { Text("Asset tag") },
-                        placeholder = { Text("SCN-TEST-001") },
+                        label = { Text("Asset tag", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("SCN-TEST-001", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = uiState.assetTagError != null,
-                        supportingText = uiState.assetTagError?.let { { Text(it) } },
+                        supportingText = uiState.assetTagError?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         leadingIcon = {
                             Icon(
                                 imageVector = HeroIcons.Tag,
@@ -211,11 +212,11 @@ fun ScannerSetupContent(
                         onValueChange = onNameChange,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isSaving,
-                        label = { Text("Scanner name") },
-                        placeholder = { Text("Warehouse Scanner 1") },
+                        label = { Text("Scanner name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("Warehouse Scanner 1", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = uiState.nameError != null,
-                        supportingText = uiState.nameError?.let { { Text(it) } },
+                        supportingText = uiState.nameError?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         leadingIcon = {
                             Icon(
                                 imageVector = HeroIcons.DocumentText,
@@ -245,11 +246,11 @@ fun ScannerSetupContent(
                         onValueChange = {},
                         modifier = Modifier.fillMaxWidth(),
                         enabled = false,
-                        label = { Text("Model") },
-                        placeholder = { Text("Zebra TC22") },
+                        label = { Text("Model", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("Zebra TC22", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = uiState.modelError != null,
-                        supportingText = uiState.modelError?.let { { Text(it) } },
+                        supportingText = uiState.modelError?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         leadingIcon = {
                             Icon(
                                 imageVector = HeroIcons.Cog6Tooth,
@@ -279,11 +280,11 @@ fun ScannerSetupContent(
                         onValueChange = onSerialNumberChange,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isSaving,
-                        label = { Text("Serial number") },
-                        placeholder = { Text("SN-SCN-TEST-001") },
+                        label = { Text("Serial number", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("SN-SCN-TEST-001", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = uiState.serialNumberError != null,
-                        supportingText = uiState.serialNumberError?.let { { Text(it) } },
+                        supportingText = uiState.serialNumberError?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         leadingIcon = {
                             Icon(
                                 imageVector = HeroIcons.DocumentText,

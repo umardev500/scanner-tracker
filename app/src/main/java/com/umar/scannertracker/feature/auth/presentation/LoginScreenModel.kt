@@ -31,6 +31,10 @@ sealed interface LoginEffect {
         val displayName: String,
         val lookupError: String? = null
     ) : LoginEffect
+
+    data class OpenMustChangePassword(
+        val displayName: String
+    ) : LoginEffect
 }
 
 class LoginScreenModel @AssistedInject constructor(
@@ -120,20 +124,35 @@ class LoginScreenModel @AssistedInject constructor(
                 )) {
                     is LoginResult.DeviceRegistered -> {
                         scannerStore.save(result.scanner)
-                        effectChannel.send(LoginEffect.OpenDashboard(result.user.dashboardNameOr(credentials.username)))
+                        val displayName = result.user.dashboardNameOr(credentials.username)
+                        if (result.mustChangePassword) {
+                            effectChannel.send(LoginEffect.OpenMustChangePassword(displayName))
+                        } else {
+                            effectChannel.send(LoginEffect.OpenDashboard(displayName))
+                        }
                     }
                     is LoginResult.DeviceNotRegistered -> {
                         scannerStore.clear()
-                        effectChannel.send(LoginEffect.OpenDashboard(result.user.dashboardNameOr(credentials.username)))
+                        val displayName = result.user.dashboardNameOr(credentials.username)
+                        if (result.mustChangePassword) {
+                            effectChannel.send(LoginEffect.OpenMustChangePassword(displayName))
+                        } else {
+                            effectChannel.send(LoginEffect.OpenDashboard(displayName))
+                        }
                     }
                     is LoginResult.DeviceLookupFailed -> {
                         scannerStore.clear()
-                        effectChannel.send(
-                            LoginEffect.OpenDashboard(
-                                displayName = result.user.dashboardNameOr(credentials.username),
-                                lookupError = result.message
+                        val displayName = result.user.dashboardNameOr(credentials.username)
+                        if (result.mustChangePassword) {
+                            effectChannel.send(LoginEffect.OpenMustChangePassword(displayName))
+                        } else {
+                            effectChannel.send(
+                                LoginEffect.OpenDashboard(
+                                    displayName = displayName,
+                                    lookupError = result.message
+                                )
                             )
-                        )
+                        }
                     }
                     LoginResult.InvalidCredentials -> showFormError("The username or password is incorrect.")
                     LoginResult.ServiceUnavailable -> showFormError(

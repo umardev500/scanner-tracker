@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.collect
 import com.umar.scannertracker.core.di.ScreenDependencies
 import dagger.hilt.android.EntryPointAccessors
 import com.umar.scannertracker.feature.dashboard.presentation.DashboardScreen
+import com.umar.scannertracker.feature.password_reset.presentation.ChangePasswordScreen
 
 class LoginScreen : Screen {
     @Composable
@@ -35,6 +36,12 @@ class LoginScreen : Screen {
                         DashboardScreen(
                             username = effect.displayName,
                             initialLookupError = effect.lookupError
+                        )
+                    )
+                    is LoginEffect.OpenMustChangePassword -> navigator.replaceAll(
+                        ChangePasswordScreen(
+                            isFirstLogin = true,
+                            username = effect.displayName
                         )
                     )
                 }

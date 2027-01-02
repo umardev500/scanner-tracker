@@ -18,6 +18,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class TokenResponse(
+    val mustChangePassword: Boolean = false,
     val accessToken: String,
     val refreshToken: String = "",
     val sessionId: String = "",
@@ -26,9 +27,23 @@ data class TokenResponse(
 )
 
 sealed interface LoginResult {
-    data class DeviceRegistered(val scanner: ScannerModel, val user: AuthUser?) : LoginResult
-    data class DeviceNotRegistered(val user: AuthUser?) : LoginResult
-    data class DeviceLookupFailed(val user: AuthUser?, val message: String) : LoginResult
+    data class DeviceRegistered(
+        val scanner: ScannerModel,
+        val user: AuthUser?,
+        val mustChangePassword: Boolean = false
+    ) : LoginResult
+
+    data class DeviceNotRegistered(
+        val user: AuthUser?,
+        val mustChangePassword: Boolean = false
+    ) : LoginResult
+
+    data class DeviceLookupFailed(
+        val user: AuthUser?,
+        val message: String,
+        val mustChangePassword: Boolean = false
+    ) : LoginResult
+
     data object InvalidCredentials : LoginResult
     data object ServiceUnavailable : LoginResult
 }
@@ -94,9 +109,9 @@ class ApiLoginRepository @Inject constructor(
         val scannerResult = try {
             val scanner = androidId?.takeIf(String::isNotBlank)?.let { findScanner(it, session) }
             if (scanner == null) {
-                LoginResult.DeviceNotRegistered(user)
+                LoginResult.DeviceNotRegistered(user, session.mustChangePassword)
             } else {
-                LoginResult.DeviceRegistered(scanner, user)
+                LoginResult.DeviceRegistered(scanner, user, session.mustChangePassword)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -108,7 +123,8 @@ class ApiLoginRepository @Inject constructor(
             )
             LoginResult.DeviceLookupFailed(
                 user = user,
-                message = error.message ?: "Couldn't verify this device. Please try again."
+                message = error.message ?: "Couldn't verify this device. Please try again.",
+                mustChangePassword = session.mustChangePassword
             )
         }
 
@@ -218,6 +234,7 @@ class ApiLoginRepository @Inject constructor(
 
             val response = JSONObject(responseBody)
             TokenResponse(
+                mustChangePassword = response.optBoolean("must_change_password", false),
                 accessToken = response.getString("access_token"),
                 refreshToken = response.getString("refresh_token"),
                 sessionId = response.getString("session_id"),

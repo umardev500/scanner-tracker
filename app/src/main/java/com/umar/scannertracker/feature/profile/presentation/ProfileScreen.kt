@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +100,7 @@ import dagger.hilt.android.EntryPointAccessors
 import com.umar.scannertracker.feature.auth.data.SessionExpiredException
 import com.umar.scannertracker.feature.auth.model.AuthUser
 import com.umar.scannertracker.feature.auth.presentation.LoginScreen
+import com.umar.scannertracker.feature.password_reset.presentation.ChangePasswordScreen
 import com.umar.scannertracker.ui.icon.HeroIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -264,6 +266,9 @@ class ProfileScreen : Screen {
                         }
 
                         SessionCard(
+                            onChangePasswordClick = {
+                                navigator.push(ChangePasswordScreen())
+                            },
                             onLogoutClick = {
                                 if (scannerStore.get()?.isInUse == true) {
                                     showScannerInUseDialog = true
@@ -965,7 +970,10 @@ private fun RefreshErrorBanner(
 }
 
 @Composable
-private fun SessionCard(onLogoutClick: () -> Unit) {
+private fun SessionCard(
+    onChangePasswordClick: () -> Unit,
+    onLogoutClick: () -> Unit
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -984,13 +992,13 @@ private fun SessionCard(onLogoutClick: () -> Unit) {
                 Surface(
                     modifier = Modifier.size(40.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = HeroIcons.LockClosed,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -1000,13 +1008,13 @@ private fun SessionCard(onLogoutClick: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Session",
+                        text = "Security & Session",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Sign out when you're finished using this scanner.",
+                        text = "Manage your account password or sign out.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1014,10 +1022,34 @@ private fun SessionCard(onLogoutClick: () -> Unit) {
             }
 
             OutlinedButton(
+                onClick = onChangePasswordClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+                )
+            ) {
+                Icon(
+                    imageVector = HeroIcons.LockClosed,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Change Password",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            OutlinedButton(
                 onClick = onLogoutClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.16f),

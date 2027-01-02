@@ -23,7 +23,7 @@ android {
         buildConfigField(
             "String",
             "API_BASE_URL",
-            "\"https://detective-clara-tons-deck.trycloudflare.com/api/\""
+            "\"https://techniques-percent-blue-ian.trycloudflare.com/api/\""
         )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
